@@ -12,7 +12,7 @@ const toMessage = (row: Row): Message => ({ ...row, createdAt: row.createdAt.toI
 /** The owner's latest messages for one persona, oldest first. */
 export async function latestMessages(db: Db, ownerId: string, persona: Persona, limit: number): Promise<Message[]> {
   const { rows } = await db.query<Row>(
-    `SELECT ${COLUMNS} FROM (
+    `SELECT id, role, text, "createdAt" FROM (
        SELECT seq, ${COLUMNS} FROM messages
        WHERE owner_id = $1 AND persona = $2
        ORDER BY seq DESC LIMIT $3
