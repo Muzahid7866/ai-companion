@@ -28,8 +28,8 @@ Companion: an Android AI companion app for a freelance client. Phase 1 is a loca
 | 2 | Text chat | Backend done (PR #3): `POST /v1/chat`, `GET`/`DELETE /v1/messages` with the mock AI provider. Mobile already calls these routes |
 | 3 | Saved notes | Backend done (PR #5): `POST`/`GET /v1/memories`, `DELETE /v1/memories/{id}`. Mobile already calls these routes |
 | 4 | Personas | Backend done: separate transcripts, shared notes, explicit note selection (tests in `api/test/personas.test.ts`). Persona names and styles wait on client question 5; the mock gives fixed replies |
-| 5 | Voice notes | Backend in review (`week5-voice-notes`): `POST /v1/voice` with a mock speech provider, 30 s / 5 MiB checks, per-user daily limit (`PROVIDER_DAILY_LIMIT`, placeholder 200 until question 9) |
-| 6 | Pilot handover | Not started |
+| 5 | Voice notes | Backend done (PR #7): `POST /v1/voice` with a mock speech provider, 30 s / 5 MiB checks, per-user daily limit (`PROVIDER_DAILY_LIMIT`, placeholder 200 until question 9) |
+| 6 | Pilot handover | Backend in review (`week6-pilot-handover`): `docs/pilot-setup.md` and an end-to-end demo test. Android build and device test are Codex's and Muzahid's |
 
 ## Open items
 1. The client has not answered the 11 questions in `Client-Scope.txt`. Until they do, assume: adults only, local server + Android test build, email + password login, English + Hinglish, 30-second tap-to-record voice, user-saved notes shared by both personas, mock AI and speech providers until funded accounts exist.
@@ -40,7 +40,7 @@ Companion: an Android AI companion app for a freelance client. Phase 1 is a loca
 
 ## Working on Windows
 - In PowerShell, run `npm.cmd` instead of `npm` if scripts are blocked.
-- Local setup is in `db/README.md` and `api/README.md`. Tests create and empty a separate `companion_test` database.
+- Full pilot setup and demo script: `docs/pilot-setup.md`. Details in `db/README.md` and `api/README.md`. Tests create and empty a separate `companion_test` database.
 
 ## Phase 2 (outside the current scope)
 OTP login, automatic memory with vector search, streaming replies, subscriptions and admin panel, public hosting and Play Store launch, real-time voice and video calls, biometric lock, password vault, iOS. Each needs written cost and timeline approval from the client.
