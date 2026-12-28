@@ -28,8 +28,9 @@ Test files run one at a time because each one resets that database.
 
 | Working | Not built yet |
 |---|---|
-| `POST /v1/register`, `POST /v1/login`, `DELETE /v1/session`, `DELETE /v1/me` | `/memories`, `/voice` |
+| `POST /v1/register`, `POST /v1/login`, `DELETE /v1/session`, `DELETE /v1/me` | `/voice` |
 | `POST /v1/chat`, `GET /v1/messages`, `DELETE /v1/messages` (mock AI only) | |
+| `POST /v1/memories`, `GET /v1/memories?q=`, `DELETE /v1/memories/{id}` | |
 
 - `src/providers/ai` has the provider interface and a mock only. Chat replies are fixed `[Demo]`
   lines; there is no real AI yet. `AI_PROVIDER` accepts only `mock`.
@@ -45,5 +46,7 @@ Test files run one at a time because each one resets that database.
 - A provider error, an empty reply or no reply within 30 seconds returns `503 PROVIDER_DOWN` and
   saves nothing. The call is not retried. There is no per-user provider budget yet; add one before
   connecting a paid provider.
+- Note search (`q`) is a literal, case-insensitive substring; `%` and `_` are plain characters.
+  A blank `q` lists every note. A malformed note id in the path returns `404`, like a missing one.
 - Unexpected failures return `500 INTERNAL` (contract 0.2). `503 PROVIDER_DOWN` is only for AI and speech providers.
 - Request bodies, passwords and tokens are never logged. Error logs omit the message for that reason.
