@@ -26,8 +26,8 @@ Companion: an Android AI companion app for a freelance client. Phase 1 is a loca
 |---|---|---|
 | 1 | Sign-in | Done: register, login, sign out, delete account; API tests passed 28/28, mobile tests 7/7 |
 | 2 | Text chat | Backend done (PR #3): `POST /v1/chat`, `GET`/`DELETE /v1/messages` with the mock AI provider. Mobile already calls these routes |
-| 3 | Saved notes | Backend in review (`week3-saved-notes`): `POST`/`GET /v1/memories`, `DELETE /v1/memories/{id}`. Mobile already calls these routes |
-| 4 | Personas | Not started |
+| 3 | Saved notes | Backend done (PR #5): `POST`/`GET /v1/memories`, `DELETE /v1/memories/{id}`. Mobile already calls these routes |
+| 4 | Personas | Backend done: separate transcripts, shared notes, explicit note selection (tests in `api/test/personas.test.ts`). Persona names and styles wait on client question 5; the mock gives fixed replies |
 | 5 | Voice notes | Not started |
 | 6 | Pilot handover | Not started |
 
