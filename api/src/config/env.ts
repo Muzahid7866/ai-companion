@@ -13,6 +13,9 @@ const schema = z.object({
   LOGIN_MAX_ATTEMPTS: integer(1, 100).default(5),
   LOGIN_WINDOW_MINUTES: integer(1, 1440).default(15),
   AI_PROVIDER: z.enum(['mock']).default('mock'),
+  SPEECH_PROVIDER: z.enum(['mock']).default('mock'),
+  // Placeholder until the client sets a usage cap (Client-Scope question 9).
+  PROVIDER_DAILY_LIMIT: integer(1, 100_000).default(200),
 })
 
 export type Env = z.output<typeof schema>

@@ -196,7 +196,7 @@ test('a provider outage returns 503, saves nothing and logs no chat text', async
     () => new Promise(() => {}),
   ]
   for (const reply of failures) {
-    const server = createApp(pool, config, { ai: spyProvider(reply).provider, aiTimeoutMs: 50 })
+    const server = createApp(pool, config, { ai: spyProvider(reply).provider, providerTimeoutMs: 50 })
     const me = await person(server)
     const response = await chat(me.token, { persona: 'companion', text: 'Secret words' }, server)
     assertError(response, 503, 'PROVIDER_DOWN')
