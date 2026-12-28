@@ -7,8 +7,10 @@ import { mockAiProvider } from './providers/ai/mock.ts'
 import type { AiProvider } from './providers/ai/port.ts'
 import { authRoutes } from './routes/auth.ts'
 import { chatRoutes } from './routes/chat.ts'
+import { memoryRoutes } from './routes/memories.ts'
 import { createAuthService } from './services/auth.ts'
 import { createChatService } from './services/chat.ts'
+import { createMemoryService } from './services/memories.ts'
 
 type AppConfig = Pick<Env, 'SESSION_TTL_HOURS' | 'LOGIN_MAX_ATTEMPTS' | 'LOGIN_WINDOW_MINUTES'>
 
@@ -31,6 +33,7 @@ export function createApp(pool: Pool, config: AppConfig, { ai = mockAiProvider, 
   })
   app.use('/v1', authRoutes(auth, loginLimiter))
   app.use('/v1', chatRoutes(auth, chat))
+  app.use('/v1', memoryRoutes(auth, createMemoryService(pool)))
   app.use(notFound)
   app.use(handleErrors)
   return app
