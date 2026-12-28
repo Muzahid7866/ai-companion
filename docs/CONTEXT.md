@@ -14,8 +14,9 @@ Companion: an Android AI companion app for a freelance client. Phase 1 is a loca
 
 ## Repository and branches
 - GitHub: `Muzahid7866/ai-companion` (private).
-- `mobile`: the working branch. It has the Week 1 frontend and backend and contract 0.2. Work here for now and commit only your own folders.
-- `main`: still the original starter until `mobile` is merged into it.
+- `main`: has Week 1 and contract 0.2 (PR #2 merged `mobile` into it on 28 Dec).
+- `mobile`: Codex's working branch for `mobile/`. Commit only your own folders.
+- `week2-text-chat`: Claude's Week 2 backend, in review as a pull request to `main`.
 - `api`: created from the starter and not used yet.
 - Do not push or merge without Muzahid's OK.
 
@@ -23,7 +24,7 @@ Companion: an Android AI companion app for a freelance client. Phase 1 is a loca
 | Week | Feature | State |
 |---|---|---|
 | 1 | Sign-in | Done: register, login, sign out, delete account; API tests passed 28/28, mobile tests 7/7 |
-| 2 | Text chat | **Next**: `POST /v1/chat`, `GET`/`DELETE /v1/messages` with the mock AI provider |
+| 2 | Text chat | Backend in review (`week2-text-chat`): `POST /v1/chat`, `GET`/`DELETE /v1/messages` with the mock AI provider. Mobile already calls these routes |
 | 3 | Saved notes | Not started |
 | 4 | Personas | Not started |
 | 5 | Voice notes | Not started |

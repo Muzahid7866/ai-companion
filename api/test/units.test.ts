@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { loadEnv } from '../src/config/env.ts'
 import { AttemptLimiter } from '../src/middleware/rateLimit.ts'
+import { selectAiProvider } from '../src/providers/ai/index.ts'
 import { mockAiProvider } from '../src/providers/ai/mock.ts'
 
 const DATABASE_URL = 'postgresql://user:hidden-value@127.0.0.1:5432/companion_test'
@@ -50,4 +51,8 @@ test('the limiter keeps a bounded number of keys', () => {
 
 test('the AI provider is a labelled mock', async () => {
   assert.match(await mockAiProvider.reply({ persona: 'coach', history: [], text: 'Hi' }), /^\[Demo\]/)
+})
+
+test('the only selectable AI provider is the mock', () => {
+  assert.equal(selectAiProvider('mock'), mockAiProvider)
 })
