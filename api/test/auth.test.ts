@@ -187,7 +187,7 @@ test('deleting an account needs the password and removes only that user', async 
   const [leaving, staying] = people as [typeof people[0], typeof people[0]]
   const present = { users: 1, sessions: 1, messages: 1, memories: 1 }
 
-  assertError(await deleteMe(leaving.token, { password: WRONG }), 401, 'UNAUTHORIZED')
+  assertError(await deleteMe(leaving.token, { password: WRONG }), 403, 'WRONG_PASSWORD')
   assertError(await deleteMe(leaving.token, { password: PASSWORD, ownerId: staying.id }), 400, 'INVALID_INPUT')
   assert.deepEqual(await counts(leaving.id), present)
 
@@ -211,7 +211,7 @@ test('a database failure is safe, uses no login attempts and logs no input', asy
   })
   for (let i = 0; i < 6; i++) {
     const response = await login(email)
-    assertError(response, 503, 'PROVIDER_DOWN')
+    assertError(response, 500, 'INTERNAL')
     assert.doesNotMatch(response.text, /secret/)
   }
   query.mock.restore()

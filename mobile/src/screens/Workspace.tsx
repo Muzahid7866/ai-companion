@@ -26,6 +26,7 @@ function explain(e: unknown) {
       case 404: return 'This note is no longer available. Choose another note.'
       case 413: return 'Recording too large. Try a shorter one.'
       case 429: return 'Usage limit reached. Please try again later.'
+      case 500: return 'Something went wrong on our side. Please try again.'
       case 503: return 'Replies are unavailable right now. Try again later.'
       case 401: return 'Session expired.'
     }

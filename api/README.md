@@ -1,6 +1,6 @@
 # API
 
-Node 24, Express and TypeScript server for contract 0.1 (`docs/api.md`). Claude.ai owns this folder.
+Node 24, Express and TypeScript server for contract 0.2 (`docs/api.md`). Claude.ai owns this folder.
 Node runs the TypeScript directly, so there is no build step.
 
 ## Setup
@@ -37,5 +37,5 @@ database, `companion_test`; set `TEST_DATABASE_URL` to use another one ending in
 - Login attempts are counted in memory per email and IP. Counts reset on restart and are not shared
   between processes. A successful login clears them.
 - Behind a reverse proxy every client would share one IP. Configure Express `trust proxy` before hosting.
-- Contract 0.1 has no internal error code, so unexpected failures return `503 PROVIDER_DOWN`.
+- Unexpected failures return `500 INTERNAL` (contract 0.2). `503 PROVIDER_DOWN` is only for AI and speech providers.
 - Request bodies, passwords and tokens are never logged. Error logs omit the message for that reason.

@@ -74,7 +74,7 @@ export function fixture(now = Date.now, fault = '') {
       } else if (route === 'DELETE /v1/me') {
         if (Object.keys(data).length !== 1 || typeof password !== 'string' || passwordError(password))
           return fail(400, 'INVALID_INPUT')
-        if (!matches(session.email, password)) return fail(401, 'UNAUTHORIZED')
+        if (!matches(session.email, password)) return fail(403, 'WRONG_PASSWORD')
         accounts.delete(session.email)
         for (const [id, other] of sessions) if (other.email === session.email) sessions.delete(id)
       } else return workspace(accounts.get(session.email)!.space, req.method!, new URL(req.url!, 'http://localhost'), data, duration, send, fail, fault)
