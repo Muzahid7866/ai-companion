@@ -29,7 +29,7 @@ Companion: an Android AI companion app for a freelance client. Phase 1 is a loca
 | 3 | Saved notes | Backend done (PR #5): `POST`/`GET /v1/memories`, `DELETE /v1/memories/{id}`. Mobile already calls these routes |
 | 4 | Personas | Backend done: separate transcripts, shared notes, explicit note selection (tests in `api/test/personas.test.ts`). Persona names and styles wait on client question 5; the mock gives fixed replies |
 | 5 | Voice notes | Backend done (PR #7): `POST /v1/voice` with a mock speech provider, 30 s / 5 MiB checks, per-user daily limit (`PROVIDER_DAILY_LIMIT`, placeholder 200 until question 9) |
-| 6 | Pilot handover | Backend in review (`week6-pilot-handover`): `docs/pilot-setup.md` and an end-to-end demo test. Android build and device test are Codex's and Muzahid's |
+| 6 | Pilot handover | Backend done (PR #8): `docs/pilot-setup.md` and an end-to-end demo test. Android build and device test are Codex's and Muzahid's |
 
 ## Open items
 1. The client has not answered the 11 questions in `Client-Scope.txt`. Until they do, assume: adults only, local server + Android test build, email + password login, English + Hinglish, 30-second tap-to-record voice, user-saved notes shared by both personas, mock AI and speech providers until funded accounts exist.
