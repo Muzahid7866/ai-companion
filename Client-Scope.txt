@@ -1,0 +1,29 @@
+AI COMPANION  |  Phase 1 proposal v0.1  |  Development start authorized; detailed scope pending sign-off
+
+Sir, please reply against each number. We will confirm the price and delivery date after reviewing your answers.
+
+Proposed demo
+An adult tester signs in on Android, chooses Companion or Career Coach, chats in English or Hinglish and sends a short voice message. The app displays a transcript and speaks the reply. The tester can save “Keys in the top drawer”, find it after reopening the app and delete it. The app recalls the last saved note. It cannot physically track objects.
+
+Proposed delivery
+Local laptop server and Android test build with setup notes. The laptop must be online during the demo. Live AI and speech require internet and funded provider accounts. Mock replies will be clearly marked.
+
+Outside this estimate
+iOS, public hosting, store launch, ongoing support, real-time calls, video avatars, voice identification, biometric lock, password storage, automatic lifelong memory, reminders, subscriptions and admin dashboard. Changes require written cost and timeline approval.
+
+Decisions
+1. Who will use the app, and is the pilot restricted to adults?
+2. Is an Android test build on a local server enough, or is a public launch required?
+3. Which features are mandatory for your first demo and which can wait?
+4. Is email and password login acceptable, or is SMS OTP essential?
+5. Which languages, assistant names and conversation styles do you want?
+6. Is tap-to-record voice up to 30 seconds enough, or do you need live audio or video?
+7. Should users explicitly save memories, and should both assistants share them?
+8. How long should chats and memories remain available, and may external AI services process text and voice? Proposed default is chat until deleted, saved notes until separately deleted and no audio files retained by our app.
+9. How many testers and daily voice minutes do you expect, and who will pay for API usage within what monthly cap?
+10. What development budget, payment milestones and target date should we plan for?
+11. Who approves weekly demos and final acceptance, and what source code, account handover and support do you expect?
+
+Approval after revisions
+I approve scope version ___ including exclusions, acceptance tests, agreed fee ___ and delivery date ___.
+Name / role / date ___

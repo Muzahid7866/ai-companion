@@ -1,0 +1,29 @@
+{
+  "name": "companion-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test src/services/*.test.mts",
+    "build:web": "expo export --platform web",
+    "verify:android": "expo export --platform android"
+  },
+  "dependencies": {
+    "expo": "56.0.24",
+    "react": "19.2.3",
+    "react-native": "0.85.3",
+    "react-dom": "19.2.3",
+    "react-native-web": "~0.21.0",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "react-native-safe-area-context": "~5.7.0",
+    "@expo/vector-icons": "^15.0.2"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "@types/react": "~19.2.0"
+  }
+}
