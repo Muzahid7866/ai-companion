@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { loadEnv } from '../src/config/env.ts'
 import { AttemptLimiter } from '../src/middleware/rateLimit.ts'
+import { DailyLimit } from '../src/services/usage.ts'
 import { selectAiProvider } from '../src/providers/ai/index.ts'
 import { mockAiProvider } from '../src/providers/ai/mock.ts'
 
@@ -13,11 +14,12 @@ test('env applies the documented defaults', () => {
   assert.deepEqual(loadEnv({ DATABASE_URL }), {
     HOST: '127.0.0.1', PORT: 3000, DATABASE_URL, SESSION_TTL_HOURS: 24,
     LOGIN_MAX_ATTEMPTS: 5, LOGIN_WINDOW_MINUTES: 15, AI_PROVIDER: 'mock',
+    SPEECH_PROVIDER: 'mock', PROVIDER_DAILY_LIMIT: 200,
   })
 })
 
 test('env names bad variables', () => {
-  const bad = { DATABASE_URL: 'http://x', PORT: '', SESSION_TTL_HOURS: '25', LOGIN_MAX_ATTEMPTS: '0', AI_PROVIDER: 'paid' }
+  const bad = { DATABASE_URL: 'http://x', PORT: '', SESSION_TTL_HOURS: '25', LOGIN_MAX_ATTEMPTS: '0', AI_PROVIDER: 'paid', SPEECH_PROVIDER: 'paid', PROVIDER_DAILY_LIMIT: '0' }
   for (const [name, value] of Object.entries(bad))
     assert.throws(() => loadEnv({ DATABASE_URL, [name]: value }), new RegExp(`: ${name}$`))
   assert.throws(() => loadEnv({}), /: DATABASE_URL$/)
@@ -55,4 +57,12 @@ test('the AI provider is a labelled mock', async () => {
 
 test('the only selectable AI provider is the mock', () => {
   assert.equal(selectAiProvider('mock'), mockAiProvider)
+})
+
+test('the daily provider limit resets at midnight UTC', () => {
+  let time = Date.parse('2026-12-28T23:59:00Z')
+  const limit = new DailyLimit(1, () => time)
+  assert.deepEqual([limit.take('a'), limit.take('a'), limit.take('b')], [true, false, true])
+  time = Date.parse('2026-12-29T00:00:00Z')
+  assert.equal(limit.take('a'), true)
 })

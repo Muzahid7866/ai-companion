@@ -28,12 +28,14 @@ Test files run one at a time because each one resets that database.
 
 | Working | Not built yet |
 |---|---|
-| `POST /v1/register`, `POST /v1/login`, `DELETE /v1/session`, `DELETE /v1/me` | `/voice` |
-| `POST /v1/chat`, `GET /v1/messages`, `DELETE /v1/messages` (mock AI only) | |
+| `POST /v1/register`, `POST /v1/login`, `DELETE /v1/session`, `DELETE /v1/me` | Real AI and speech providers |
+| `POST /v1/chat`, `GET /v1/messages`, `DELETE /v1/messages` (mock AI only) | Persona names and styles (client question 5) |
 | `POST /v1/memories`, `GET /v1/memories?q=`, `DELETE /v1/memories/{id}` | |
+| `POST /v1/voice` (mock speech only) | |
 
-- `src/providers/ai` has the provider interface and a mock only. Chat replies are fixed `[Demo]`
-  lines; there is no real AI yet. `AI_PROVIDER` accepts only `mock`.
+- `src/providers/ai` and `src/providers/speech` have the provider interfaces and mocks only. Chat
+  replies are fixed `[Demo]` lines, voice notes get a fixed `[Demo transcript]` and one sample MP3.
+  There is no real AI or speech yet; `AI_PROVIDER` and `SPEECH_PROVIDER` accept only `mock`.
 - `mock.mjs` is the old chat fixture. It also uses port 3000, so do not run both at once.
 
 ## Behaviour to know
@@ -44,8 +46,14 @@ Test files run one at a time because each one resets that database.
 - Chat sends the provider the persona, the new text, that persona's last 10 messages and the one
   selected note. Both messages are saved in one transaction, only after the provider answers.
 - A provider error, an empty reply or no reply within 30 seconds returns `503 PROVIDER_DOWN` and
-  saves nothing. The call is not retried. There is no per-user provider budget yet; add one before
-  connecting a paid provider.
+  saves nothing. The call is not retried.
+- `POST /v1/voice` takes multipart `persona`, optional `memoryId` and one `audio` file
+  (`audio/mp4`, at most 5 MiB and 30 seconds by its MP4 header). Over 5 MiB is `413`, over 30
+  seconds or unreadable is `400`. The audio goes only to the speech provider and is never stored;
+  the transcript and the reply are saved like a chat turn.
+- Each user gets `PROVIDER_DAILY_LIMIT` chat or voice requests per UTC day (default 200, a
+  placeholder until the client sets a cap), then `429 LIMIT`. Requests the provider fails do not
+  count. Counts are in memory, like the login limit.
 - Note search (`q`) is a literal, case-insensitive substring; `%` and `_` are plain characters.
   A blank `q` lists every note. A malformed note id in the path returns `404`, like a missing one.
 - Unexpected failures return `500 INTERNAL` (contract 0.2). `503 PROVIDER_DOWN` is only for AI and speech providers.

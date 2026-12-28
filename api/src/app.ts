@@ -5,20 +5,34 @@ import { handleErrors, notFound } from './middleware/errors.ts'
 import { AttemptLimiter } from './middleware/rateLimit.ts'
 import { mockAiProvider } from './providers/ai/mock.ts'
 import type { AiProvider } from './providers/ai/port.ts'
+import { mockSpeechProvider } from './providers/speech/mock.ts'
+import type { SpeechProvider } from './providers/speech/port.ts'
 import { authRoutes } from './routes/auth.ts'
 import { chatRoutes } from './routes/chat.ts'
 import { memoryRoutes } from './routes/memories.ts'
 import { createAuthService } from './services/auth.ts'
 import { createChatService } from './services/chat.ts'
 import { createMemoryService } from './services/memories.ts'
+import { DailyLimit } from './services/usage.ts'
 
 type AppConfig = Pick<Env, 'SESSION_TTL_HOURS' | 'LOGIN_MAX_ATTEMPTS' | 'LOGIN_WINDOW_MINUTES'>
 
-type Dependencies = { ai?: AiProvider; aiTimeoutMs?: number }
+type Dependencies = {
+  ai?: AiProvider
+  speech?: SpeechProvider
+  /** Per provider call. Defaults to 30 seconds. */
+  providerTimeoutMs?: number
+  /** Provider calls (chat or voice) per user per UTC day. */
+  providerDailyLimit?: number
+}
 
-export function createApp(pool: Pool, config: AppConfig, { ai = mockAiProvider, aiTimeoutMs }: Dependencies = {}): Express {
+export function createApp(pool: Pool, config: AppConfig, deps: Dependencies = {}): Express {
+  const { ai = mockAiProvider, speech = mockSpeechProvider, providerTimeoutMs, providerDailyLimit = 200 } = deps
   const auth = createAuthService(pool, config.SESSION_TTL_HOURS)
-  const chat = createChatService(pool, ai, aiTimeoutMs === undefined ? {} : { timeoutMs: aiTimeoutMs })
+  const chat = createChatService(pool, {
+    ai, speech, limit: new DailyLimit(providerDailyLimit),
+    ...(providerTimeoutMs === undefined ? {} : { timeoutMs: providerTimeoutMs }),
+  })
   const loginLimiter = new AttemptLimiter({
     maxAttempts: config.LOGIN_MAX_ATTEMPTS,
     windowMs: config.LOGIN_WINDOW_MINUTES * 60_000,
