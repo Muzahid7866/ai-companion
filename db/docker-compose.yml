@@ -1,0 +1,20 @@
+name: companion
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Copy db/.env.example to db/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy db/.env.example to db/.env}
+      POSTGRES_DB: ${POSTGRES_DB:?Copy db/.env.example to db/.env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  postgres_data:

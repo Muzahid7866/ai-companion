@@ -1,0 +1,87 @@
+﻿// Loopback-only development fixture. Fictional accounts disappear on shutdown.
+import { durationSeconds, makeWorkspace, workspace } from './workspace.mts'
+import { createServer } from 'node:http'
+import { randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
+import { emailError, passwordError } from '../src/services/validation.ts'
+
+export function fixture(now = Date.now, fault = '') {
+  const accounts = new Map<string, { salt: string, hash: Buffer, space: ReturnType<typeof makeWorkspace> }>()
+  const sessions = new Map<string, { email: string, expires: number }>()
+
+  function matches(email: string, password: string) {
+    const record = accounts.get(email)
+    return record && timingSafeEqual(record.hash, scryptSync(password, record.salt, 32))
+  }
+
+  return createServer(async (req, res) => {
+    function send(status: number, body?: object) {
+      res.writeHead(status, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify(body))
+    }
+    function fail(status: number, code: string) {
+      send(status, { error: { code, message: code } })
+    }
+    const route = req.method + ' ' + req.url
+    try {
+      const voice = route === 'POST /v1/voice'
+      const limit = 5 * 1024 * 1024
+      const chunks: Buffer[] = []
+      let size = 0
+      for await (const chunk of req) {
+        size += chunk.length
+        if (size > (voice ? limit + 16384 : 16384)) return fail(413, 'TOO_LARGE')
+        chunks.push(chunk)
+      }
+      const raw = voice ? '' : Buffer.concat(chunks).toString()
+      const data = raw ? JSON.parse(raw) : {}
+      let duration
+      if (voice) {
+        const form = await new Response(Buffer.concat(chunks), {
+          headers: { 'Content-Type': req.headers['content-type'] ?? '' },
+        }).formData() as unknown as import('undici-types').FormData
+        const audio = form.get('audio')
+        if (!audio || typeof audio === 'string' || audio.type !== 'audio/mp4') return fail(400, 'INVALID_INPUT')
+        if (audio.size > limit) return fail(413, 'TOO_LARGE')
+        duration = durationSeconds(Buffer.from(await audio.arrayBuffer()))
+        for (const key of form.keys()) {
+          if (form.getAll(key).length !== 1 || !['audio','persona','memoryId'].includes(key)) return fail(400, 'INVALID_INPUT')
+          if (key !== 'audio') data[key] = form.get(key)
+        }
+      }
+      const { email, password } = data
+      if (route === 'POST /v1/register' || route === 'POST /v1/login') {
+        if (Object.keys(data).length !== 2 || typeof email !== 'string' || email !== email.trim()
+          || emailError(email) || typeof password !== 'string' || passwordError(password))
+          return fail(400, 'INVALID_INPUT')
+        const owner = email.toLowerCase()
+        const register = route.endsWith('/register')
+        if (register) {
+          if (accounts.has(owner)) return fail(409, 'EMAIL_TAKEN')
+          const salt = randomUUID()
+          accounts.set(owner, { space: makeWorkspace(), salt, hash: scryptSync(password, salt, 32) })
+        } else if (!matches(owner, password)) return fail(401, 'UNAUTHORIZED')
+        const token = randomUUID()
+        const expires = now() + 86400000
+        sessions.set(token, { email: owner, expires })
+        return send(register ? 201 : 200, { token, expiresAt: new Date(expires).toISOString() })
+      }
+      const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1] ?? ''
+      const session = sessions.get(token)
+      if (!session || session.expires <= now()) return fail(401, 'UNAUTHORIZED')
+      if (route === 'DELETE /v1/session') {
+        if (raw) return fail(400, 'INVALID_INPUT')
+        sessions.delete(token)
+      } else if (route === 'DELETE /v1/me') {
+        if (Object.keys(data).length !== 1 || typeof password !== 'string' || passwordError(password))
+          return fail(400, 'INVALID_INPUT')
+        if (!matches(session.email, password)) return fail(401, 'UNAUTHORIZED')
+        accounts.delete(session.email)
+        for (const [id, other] of sessions) if (other.email === session.email) sessions.delete(id)
+      } else return workspace(accounts.get(session.email)!.space, req.method!, new URL(req.url!, 'http://localhost'), data, duration, send, fail, fault)
+      send(204)
+    } catch { fail(400, 'INVALID_INPUT') }
+  })
+}
+
+if (import.meta.main) fixture(Date.now, process.env.FIXTURE_FAULT).listen(3001, '127.0.0.1', () =>
+  console.info('Development fixture on 127.0.0.1:3001. Fictional data only.'))

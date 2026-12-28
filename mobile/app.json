@@ -1,1 +1,24 @@
-{"expo":{"name":"Companion","slug":"companion-mobile","version":"0.1.0","orientation":"portrait","userInterfaceStyle":"light","android":{"package":"com.scolex.companion"},"web":{"bundler":"metro"}}}
+{
+  "expo": {
+    "name": "Companion",
+    "slug": "companion-mobile",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.scolex.companion"
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      [
+        "expo-audio",
+        {
+          "enableBackgroundPlayback": false
+        }
+      ],
+      "expo-secure-store"
+    ]
+  }
+}
