@@ -1,11 +1,13 @@
-/** Every status and code pair allowed by docs/api.md. */
+/** Every status and code pair allowed by docs/api.md (contract 0.2). */
 const STATUS = {
   INVALID_INPUT: 400,
   UNAUTHORIZED: 401,
+  WRONG_PASSWORD: 403,
   NOT_FOUND: 404,
   EMAIL_TAKEN: 409,
   TOO_LARGE: 413,
   LIMIT: 429,
+  INTERNAL: 500,
   PROVIDER_DOWN: 503,
 } as const
 

@@ -12,8 +12,8 @@ function toApiError(error: unknown): ApiError {
   const status = error instanceof Error && 'status' in error ? Number(error.status) : 500
   if (status === 413) return new ApiError('TOO_LARGE', 'Request is too large')
   if (status >= 400 && status < 500) return new ApiError('INVALID_INPUT', 'Request could not be read')
-  // Contract 0.1 has no code for an internal failure. 503 is its only 5xx pair.
-  return new ApiError('PROVIDER_DOWN', 'Service is temporarily unavailable')
+  // Contract 0.2: 503 PROVIDER_DOWN is only for AI and speech providers.
+  return new ApiError('INTERNAL', 'Something went wrong. Please try again')
 }
 
 export const handleErrors: ErrorRequestHandler = (error, req, res, next) => {

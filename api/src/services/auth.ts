@@ -48,7 +48,7 @@ export function createAuthService(pool: Pool, ttlHours: number) {
     async deleteAccount(session: CurrentSession, password: string): Promise<void> {
       const user = await findUserById(pool, session.ownerId)
       if (!await verifyPassword(user?.passwordHash, password))
-        throw new ApiError('UNAUTHORIZED', 'Password is incorrect')
+        throw new ApiError('WRONG_PASSWORD', 'Password is incorrect')
       await deleteUser(pool, session.ownerId)
     },
   }

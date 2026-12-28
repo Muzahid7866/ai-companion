@@ -30,9 +30,11 @@ function message(error: unknown) {
   if (error instanceof ApiError) {
     switch (error.status) {
       case 401: return 'The email or password didn’t match.'
+      case 403: return 'That password didn’t match. Your account was not deleted.'
       case 409: return 'This email is already registered. Try signing in.'
       case 429: return 'Too many attempts. Please wait before trying again.'
       case 400: return 'Check your details and try again.'
+      case 500: return 'Something went wrong on our side. Please try again.'
     }
   }
   return 'Couldn’t confirm the request. Check your connection and try again.'
