@@ -3,13 +3,20 @@ import type { Pool } from 'pg'
 import type { Env } from './config/env.ts'
 import { handleErrors, notFound } from './middleware/errors.ts'
 import { AttemptLimiter } from './middleware/rateLimit.ts'
+import { mockAiProvider } from './providers/ai/mock.ts'
+import type { AiProvider } from './providers/ai/port.ts'
 import { authRoutes } from './routes/auth.ts'
+import { chatRoutes } from './routes/chat.ts'
 import { createAuthService } from './services/auth.ts'
+import { createChatService } from './services/chat.ts'
 
 type AppConfig = Pick<Env, 'SESSION_TTL_HOURS' | 'LOGIN_MAX_ATTEMPTS' | 'LOGIN_WINDOW_MINUTES'>
 
-export function createApp(pool: Pool, config: AppConfig): Express {
+type Dependencies = { ai?: AiProvider; aiTimeoutMs?: number }
+
+export function createApp(pool: Pool, config: AppConfig, { ai = mockAiProvider, aiTimeoutMs }: Dependencies = {}): Express {
   const auth = createAuthService(pool, config.SESSION_TTL_HOURS)
+  const chat = createChatService(pool, ai, aiTimeoutMs === undefined ? {} : { timeoutMs: aiTimeoutMs })
   const loginLimiter = new AttemptLimiter({
     maxAttempts: config.LOGIN_MAX_ATTEMPTS,
     windowMs: config.LOGIN_WINDOW_MINUTES * 60_000,
@@ -23,6 +30,7 @@ export function createApp(pool: Pool, config: AppConfig): Express {
     next()
   })
   app.use('/v1', authRoutes(auth, loginLimiter))
+  app.use('/v1', chatRoutes(auth, chat))
   app.use(notFound)
   app.use(handleErrors)
   return app
