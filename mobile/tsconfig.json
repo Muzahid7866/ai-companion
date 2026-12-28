@@ -1,1 +1,2 @@
-{"extends":"expo/tsconfig.base","compilerOptions":{"strict":true,"noEmit":true,"allowImportingTsExtensions":true},"include":["App.tsx","src/**/*.ts","src/**/*.tsx"]}
+{"extends":"expo/tsconfig.base","compilerOptions":{"strict":true,"noEmit":true,"allowImportingTsExtensions":true},"include":["App.tsx","src/**/*.ts","src/**/*.tsx","src/**/*.mts","fixture/**/*.mts"]}
+

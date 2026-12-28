@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
+    "android": "expo run:android",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test src/services/*.test.mts",
@@ -13,17 +13,20 @@
     "verify:android": "expo export --platform android"
   },
   "dependencies": {
-    "expo": "56.0.24",
-    "react": "19.2.3",
-    "react-native": "0.85.3",
-    "react-dom": "19.2.3",
-    "react-native-web": "~0.21.0",
+    "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "expo": "56.0.24",
+    "expo-audio": "~56.0.13",
+    "expo-file-system": "~56.0.11",
+    "expo-secure-store": "~56.0.4",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "react-native": "0.85.3",
     "react-native-safe-area-context": "~5.7.0",
-    "@expo/vector-icons": "^15.0.2"
+    "react-native-web": "~0.21.0"
   },
   "devDependencies": {
-    "typescript": "~5.9.3",
-    "@types/react": "~19.2.0"
+    "@types/react": "~19.2.0",
+    "typescript": "~5.9.3"
   }
 }
