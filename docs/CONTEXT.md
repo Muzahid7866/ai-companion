@@ -19,6 +19,7 @@ Companion: an Android AI companion app for a freelance client. Phase 1 is a loca
 - `week2-text-chat`: Claude's Week 2 backend, in review as a pull request to `main`.
 - `api`: created from the starter and not used yet.
 - Do not push or merge without Muzahid's OK.
+- **CI:** `.github/workflows/ci.yml` runs on every pull request and on `main`: API typecheck + tests against a throwaway PostgreSQL 16, and mobile typecheck + tests. A PR should be green before merge.
 
 ## Status
 | Week | Feature | State |

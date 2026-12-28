@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: API typecheck and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: companion
+          POSTGRES_PASSWORD: ci_only_not_secret
+          POSTGRES_DB: companion_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U companion -d companion_dev"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      # Throwaway database inside the CI runner. Real values live only in local .env files.
+      DATABASE_URL: postgresql://companion:ci_only_not_secret@127.0.0.1:5432/companion_dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            api/package-lock.json
+            db/package-lock.json
+      - name: Install db scripts
+        working-directory: db
+        run: npm ci
+      - name: Migrate a fresh database
+        working-directory: db
+        run: npm run migrate
+      - name: Install api
+        working-directory: api
+        run: npm ci
+      - name: Create api/.env from the example (environment values above take precedence)
+        working-directory: api
+        run: cp .env.example .env
+      - name: Typecheck
+        working-directory: api
+        run: npm run typecheck
+      - name: Tests
+        working-directory: api
+        run: npm test
+
+  mobile:
+    name: Mobile typecheck and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Install
+        working-directory: mobile
+        run: npm ci
+      - name: Typecheck
+        working-directory: mobile
+        run: npm run typecheck
+      - name: Tests
+        working-directory: mobile
+        run: npm test
