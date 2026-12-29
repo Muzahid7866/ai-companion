@@ -84,7 +84,8 @@ confirmation. Switching away from Chat clears a one-time attachment.
    and check its separate history. Deleting notes leaves prior chat copies.
    Clearing one chat leaves notes and the other chat unchanged.
 4. Tap Voice note. Deny microphone access and check text still works.
-   Allow it in Android Settings, record, stop and discard. Record again and
+   Use Open app settings to grant access. Record, stop, play and choose
+   Record again. Cancel once to keep the clip, then confirm to replace it and
    send. The recorder stops just before 30 seconds. The fixture checks the
    MP4 header and size, returns a fixed sample transcript and an offline
    spoken MP3 sample. Tap Play reply, then return to chat. Only text remains

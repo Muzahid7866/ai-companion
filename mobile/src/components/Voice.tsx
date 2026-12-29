@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useRef, useState } from 'react'
-import { Alert, AppState, Modal, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Alert, AppState, Linking, Modal, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { File } from 'expo-file-system'
 import { RecordingPresets, requestRecordingPermissionsAsync, useAudioPlayer,
@@ -40,6 +40,7 @@ export function Voice({ send, fixture, note, close, recipient }: Props) {
   const [phase, setPhase] = useState<'idle' | 'starting' | 'recording' | 'ready' | 'sending'>('idle')
   const [error, setError] = useState('')
   const [seconds, setSeconds] = useState(0)
+  const [permissionDenied, setPermissionDenied] = useState(false)
   const [reply, setReply] = useState<Reply>()
   const clip = useRef<string | null>(null)
   const alive = useRef(true)
@@ -51,8 +52,12 @@ export function Voice({ send, fixture, note, close, recipient }: Props) {
         const file = new File(uri)
         if (file.exists) file.delete()
         clip.current = null
-      } catch { setError('Could not remove the temporary recording. Clear the app cache.') }
+      } catch {
+        setError('Could not remove the temporary recording. Clear the app cache.')
+        return false
+      }
     }
+    return true
   }
   const recorder = useAudioRecorder(options, event => {
     if (!event.isFinished || !alive.current) return
@@ -87,28 +92,52 @@ export function Voice({ send, fixture, note, close, recipient }: Props) {
 
   async function start() {
     if (locked.current) return
+    const original = phase === 'ready' ? clip.current : null
+    const replacing = !!original
+    let prepared = false
+    let recording = false
     locked.current = true
     setPhase('starting')
     setError('')
-    setSeconds(0)
+    setPermissionDenied(false)
     try {
       if (!(await requestRecordingPermissionsAsync()).granted) {
+        setPermissionDenied(true)
         setError('Microphone access is off. Enable it in Settings or send text instead.')
-        setPhase('idle')
+        setPhase(replacing ? 'ready' : 'idle')
         return
       }
       if (!alive.current) return
+      if (AppState.currentState !== 'active') {
+        setPhase(replacing ? 'ready' : 'idle')
+        return
+      }
+      if (!discard()) {
+        setPhase(replacing ? 'ready' : 'idle')
+        return
+      }
+      setSeconds(0)
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true })
+      prepared = true
       await recorder.prepareToRecordAsync()
       clip.current = recorder.uri
-      if (!alive.current) { discard(); return }
+      if (!alive.current || AppState.currentState !== 'active') {
+        discard()
+        if (alive.current) setPhase('idle')
+        return
+      }
       recorder.record({ forDuration: 29.8 })
+      recording = true
       setPhase('recording')
     } catch {
-      discard()
+      const preserved = replacing && original === clip.current && !prepared
+      if (!preserved) discard()
       setError('Couldn’t start recording. Check microphone access.')
-      setPhase('idle')
-    } finally { locked.current = false }
+      setPhase(preserved ? 'ready' : 'idle')
+    } finally {
+      if (prepared && !recording) await setAudioModeAsync({ allowsRecording: false }).catch(() => {})
+      locked.current = false
+    }
   }
   async function upload() {
     if (!clip.current || locked.current) return
@@ -175,8 +204,16 @@ export function Voice({ send, fixture, note, close, recipient }: Props) {
         : phase === 'ready' || phase === 'sending' ?
           <Action label="Send voice note" loading={phase === 'sending'} onPress={upload} /> :
           <Action label="Record" loading={phase === 'starting'} onPress={start} />}
+      {phase === 'ready' && <Action secondary label="Record again" onPress={() =>
+        Alert.alert('Replace recording?', 'Discard this unsent clip and start a new recording?', [
+          { text: 'Keep clip', style: 'cancel' },
+          { text: 'Record again', style: 'destructive', onPress: () => void start() },
+        ])} />}
     </View>}
     {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+    {permissionDenied && <Action secondary label="Open app settings" onPress={() => {
+      void Linking.openSettings().catch(() => setError('Open Android Settings, then Apps → Companion → Permissions → Microphone.'))
+    }} />}
     <Action secondary label={hasRecording ? 'Discard and return' : 'Back to chat'}
       disabled={phase === 'sending' || phase === 'starting'} onPress={leave} />
     </ScrollView>
