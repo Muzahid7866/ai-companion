@@ -32,8 +32,9 @@ Stop both terminals with Ctrl+C. Stopping the fixture erases all demo data.
 Restarting the app while the fixture stays running preserves notes and chat.
 A valid SecureStore session is scoped to its origin. A fixture restart invalidates
 it on the next protected call. No refresh token or automatic write retries.
-After a timeout, check history before resending. A protected 401 signs you out,
-including a failed password recheck on account deletion.
+After a timeout, check history before resending. A protected 401 signs you out.
+Contract 0.2 returns 403 WRONG_PASSWORD for a failed deletion password check.
+The fixture and client keep the session active so you can try again.
 
 ## ARM64 phone over USB
 
@@ -71,8 +72,6 @@ Use the bookmark on a chat bubble to copy text into a note draft. Review
 and shorten it to 500 characters or less before tapping Save note.
 Play a recording before sending and use Android Back to test discard
 confirmation. Switching away from Chat clears a one-time attachment.
-The client also accepts the proposed 0.2 deletion response 403 WRONG_PASSWORD
-without signing out. The local 0.1 fixture still uses 401.
 
 1. Register with a fictional email and a 12–128 character password. Restart
    the app and open Profile. Sign out, try a wrong password, then sign back in.
@@ -151,7 +150,7 @@ until Gradle exits. The APK is for local testing only.
 
 For a separately approved backend use EXPO_PUBLIC_API_BASE_URL with an HTTPS
 origin only. The adapter appends /v1. Never include keys in public variables.
-Before a real pilot, confirm v0.1, voice multipart field names, privacy terms,
+Before a real pilot, confirm v0.2, voice multipart field names, privacy terms,
 provider limits, retention and deletion rules. Recheck account isolation,
 session revocation, and database cascades on the actual backend. Obtain
 client acceptance on the target phone. The fixture cannot verify those items.

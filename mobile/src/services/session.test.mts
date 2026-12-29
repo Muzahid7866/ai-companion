@@ -70,8 +70,10 @@ test('fixture accepts registration, rejects bad credentials, isolates accounts a
   const second = await client.authenticate('login', email, password)
   const other = createSession(base, vault())
   const separate = await other.authenticate('register', 'other@example.test', password)
-  await assert.rejects(client.end(second, password + 'x'), status(401))
-  assert.equal(await store.read(), null)
+  await assert.rejects(client.end(second, password + 'x'),
+    e => e instanceof ApiError && e.status === 403 && e.code === 'WRONG_PASSWORD')
+  assert.deepEqual(await client.restore(), second)
+  assert.deepEqual((await createApi(base, () => second.token).notes()).items, [])
   const third = await client.authenticate('login', email, password)
   await client.end(third, password)
   assert.equal(await store.read(), null)
