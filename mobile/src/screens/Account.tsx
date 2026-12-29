@@ -7,6 +7,8 @@ import type { Account } from '../hooks/useSession'
 import { passwordError } from '../services/validation'
 import { colors, space } from '../theme/tokens'
 import { useBack } from '../hooks/useBack'
+import { CustomerProfile } from './CustomerProfile'
+import { Admin } from './Admin'
 
 function ErrorText({ text }: { text: string }) {
   return text ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={s.error}>{text}</Text> : null
@@ -54,11 +56,14 @@ function DeleteForm({ account, back }: { account: Account; back: () => void }) {
 
 export function Profile({ account, previews }: { account: Account; previews: PreviewSetting }) {
   const [deleting, setDeleting] = useState(false)
+  const [directory, setDirectory] = useState(false)
   function toggle() { account.resetError(); setDeleting(!deleting) }
   useBack(deleting, () => { if (!account.busy) toggle() })
+  if (directory) return <Admin api={account.api!} demo={account.fixture} close={() => setDirectory(false)} />
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.page, { justifyContent: 'flex-start', padding: 20 }]}>
     {deleting ? <DeleteForm account={account} back={toggle} /> : <>
       <Text accessibilityRole="header" style={s.heading}>Profile</Text>
+      <CustomerProfile account={account} openAdmin={() => setDirectory(true)} />
       <View style={s.card}>
         <View style={s.identity}>
           <View style={s.device}><Feather name="smartphone" size={22} color={colors.accent} /></View>
