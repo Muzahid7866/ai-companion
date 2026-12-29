@@ -10,6 +10,13 @@ set "EXPO_NO_DOTENV=1"
 set "EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:3001"
 set "ABI=x86_64"
 set "PORT=8081"
+set "DEMO_FLAG="
+if /i "%~1"=="demo" (
+  set "ABI=arm64-v8a"
+  set "PORT=8091"
+  set "EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:3011"
+  set "DEMO_FLAG=-PcompanionIsolatedDemo=true"
+)
 if /i "%~1"=="phone" (
   set "ABI=arm64-v8a"
   set "PORT=8082"
@@ -25,7 +32,7 @@ subst R: "%CD%\.expo\native" || (
   exit /b 1
 )
 cd android
-call ".\gradlew.bat" :app:assembleDebug -PreactNativeArchitectures=%ABI% -PreactNativeDevServerPort=%PORT% --max-workers=2 --no-daemon -I ../scripts/short-paths.gradle
+call ".\gradlew.bat" :app:assembleDebug -PreactNativeArchitectures=%ABI% -PreactNativeDevServerPort=%PORT% %DEMO_FLAG% --max-workers=2 --no-daemon -I ../scripts/short-paths.gradle
 set "result=%errorlevel%"
 subst R: /D
 exit /b %result%

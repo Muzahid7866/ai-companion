@@ -36,6 +36,36 @@ After a timeout, check history before resending. A protected 401 signs you out.
 Contract 0.2 returns 403 WRONG_PASSWORD for a failed deletion password check.
 The fixture and client keep the session active so you can try again.
 
+## Isolated profile and admin demo on Android
+
+Use fictional records only. The Companion Demo app uses its own Android ID
+`com.scolex.companion.demo`, its own secure storage and ports 3011 and 8091.
+Keep the regular pilot and its server running. On Windows run these commands
+from mobile in separate terminals after installing dependencies.
+
+1. Run `npm.cmd run demo:admin`. Choose a temporary password when prompted.
+   The admin login is `admin@example.test`. This demo loads two synthetic
+   records and loses all edits and accounts when its server stops.
+2. Run `npm.cmd run demo:metro`. This ignores the pilot's .env files.
+3. Use the supplied ARM64 Companion Demo APK, or build it with
+   `scripts\build-emulator.cmd demo`. The build script shares the debug
+   output path with other native builds, so check which APK you install.
+
+```powershell
+adb -d reverse tcp:3011 tcp:3011
+adb -d reverse tcp:8091 tcp:8091
+adb -d install -r android/app/build/outputs/apk/debug/app-debug.apk
+adb -d shell am start -n com.scolex.companion.demo/com.scolex.companion.MainActivity
+```
+
+Repeat the reverse commands after reconnecting USB. Open Profile → Admin ·
+Customers. Search for a name, expand the result, edit and save. Add customer
+creates a contact without a password or login. Sign out and register a separate
+fictional customer to test self-service editing. A matching email alone never
+links a contact to a login. The directory excludes administrators and private
+conversations. Contract 0.2 servers without the proposed extension show a
+profile availability notice. See CLAUDE-BACKEND.md for the required endpoints.
+
 ## ARM64 phone over USB
 
 Use the Companion debug app for SDK 56 when the installed Expo Go version

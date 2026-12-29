@@ -133,7 +133,7 @@ export function useSession() {
   }
 
   return {
-    api, configured, ready, fixture: local && origin.endsWith(':3001'), blocked, busy, error,
+    api, configured, ready, fixture: local && /:(3001|3011)$/.test(origin), blocked, busy, error,
     expiresAt: session?.expiresAt,
     email: typeof session?.email === 'string' ? session.email : undefined,
     resetError: () => setError(''),
