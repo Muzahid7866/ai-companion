@@ -1,6 +1,25 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createApi,ApiError} from './api.ts';
+test('a saved text-only voice reply is delivered once, while missing fields are rejected', async () => {
+  const createdAt = new Date().toISOString()
+  const turn = {
+    user: { id: 'u', role: 'user', text: 'Transcript', createdAt },
+    assistant: { id: 'a', role: 'assistant', text: 'Text fallback', createdAt },
+  }
+  const audio = new Blob(['synthetic'], { type: 'audio/mp4' })
+  let calls = 0
+  const client = (body: unknown) => createApi('http://localhost:3000', () => 'synthetic', async () => {
+    calls++
+    return Response.json(body, { status: 201 })
+  })
+  const result = await client({ ...turn, audioBase64: '' }).voice('companion', audio)
+  assert.deepEqual(result, { ...turn, audioBase64: '' })
+  assert.equal(calls, 1)
+  for (const body of [turn, { ...turn, audioBase64: null }, { audioBase64: '' }]) {
+    await assert.rejects(client(body).voice('coach', audio), { code: 'INVALID_RESPONSE' })
+  }
+})
 test('uses shared chat contract and bearer token',async()=>{
   const api=createApi('http://localhost:3000/',()=> 'test',async (url,init)=>{
     assert.equal(url,'http://localhost:3000/v1/chat');

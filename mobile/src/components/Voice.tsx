@@ -212,7 +212,8 @@ export function Voice({ send, fixture, note, close, recipient }: Props) {
       <Text selectable style={s.body}>{reply.user.text}</Text>
       <Text style={s.label}>Reply</Text>
       <Text selectable style={s.body}>{reply.assistant.text}</Text>
-      <Playback source={'data:audio/mpeg;base64,' + reply.audioBase64} label="reply" />
+      {reply.audioBase64 ? <Playback source={'data:audio/mpeg;base64,' + reply.audioBase64} label="reply" />
+        : <Text style={s.body} accessibilityLiveRegion="polite">Audio is unavailable. Your reply is saved in chat.</Text>}
     </View> : <View style={s.card}>
       {note && <Text numberOfLines={3} style={s.body}>Attached note · {note}</Text>}
       <View style={s.recorder}>

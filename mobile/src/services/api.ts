@@ -31,7 +31,9 @@ const message: Check<Message> = (v): v is Message =>
 const turn: Check<Turn> = (v): v is Turn =>
   record(v) && message(v.user) && v.user.role === 'user' &&
   message(v.assistant) && v.assistant.role === 'assistant' && v.user.id !== v.assistant.id
-const voiceReply: Check<VoiceReply> = (v): v is VoiceReply => record(v) && text(v.audioBase64) && turn(v)
+// The server may deliver a saved safety response as text when speech synthesis fails.
+const voiceReply: Check<VoiceReply> = (v): v is VoiceReply =>
+  record(v) && (v.audioBase64 === '' || text(v.audioBase64)) && turn(v)
 const empty: Check<void> = (v): v is void => v === undefined
 function list<T>(check: Check<T>): Check<Items<T>> {
   return (v): v is Items<T> => record(v) && Array.isArray(v.items) && v.items.every(check)
