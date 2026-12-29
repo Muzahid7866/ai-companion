@@ -9,7 +9,8 @@ import type { Persona } from './src/types/contract'
 import { Workspace, type Tab } from './src/screens/Workspace'
 import { colors } from './src/theme/tokens'
 import { Action } from './src/components/Action'
-import { Profile, Welcome } from './src/screens/Account'
+import { Profile } from './src/screens/Account'
+import { Welcome } from './src/screens/Welcome'
 import { useSession, type Account } from './src/hooks/useSession'
 
 const tabs: Tab[] = ['Home', 'Chat', 'Memory', 'Profile']
@@ -47,22 +48,24 @@ export default function App() {
     return () => { show.remove(); hide.remove() }
   }, [])
   const { width } = useWindowDimensions()
-  return <SafeAreaProvider><SafeAreaView style={s.safe}><StatusBar barStyle="dark-content" />
+  // The signed-out screen draws its own navy header up to the status bar.
+  const signedOut = account.configured && !account.blocked && !account.expiresAt
+  return <SafeAreaProvider><SafeAreaView edges={signedOut ? ['top', 'left', 'right'] : undefined}
+    style={[s.safe, signedOut && { backgroundColor: colors.navy }]}><StatusBar barStyle={signedOut ? 'light-content' : 'dark-content'} />
     <View style={[s.container, width > 560 && { maxWidth: 480, alignSelf: 'center', width: '100%' }]}>
-      <View style={[s.header, typing && { display: 'none' }]}>
+      {!signedOut && <View style={[s.header, typing && { display: 'none' }]}>
         <Image source={require('./assets/companion.png')} style={s.mark} />
         <Text style={s.brand}>Companion</Text>
         <Text style={s.stage}>{account.fixture ? 'Local demo' : 'Pilot'}</Text>
-      </View>
-      {account.fixture && !account.expiresAt && !typing && <Text style={s.notice}>Development fixture · Fictional data only</Text>}
+      </View>}
       {!account.configured ? <Text style={s.notice}>Set EXPO_PUBLIC_API_BASE_URL to a local or HTTPS origin without /v1.</Text>
         : account.blocked ? <View style={{ padding: 24, gap: 16 }}>
           <Text style={s.navText}>Secure storage is unavailable. Clear the local session before continuing.</Text>
           <Action label="Clear local session" loading={account.busy} onPress={account.resetStorage} />
         </View>
         : account.expiresAt ? <SignedIn account={account} typing={typing} />
-        : !account.ready ? <ActivityIndicator style={s.content} color={colors.accent} />
-        : <Welcome account={account} />}
+        : !account.ready ? <ActivityIndicator style={s.content} color={colors.white} />
+        : <Welcome account={account} typing={typing} />}
     </View>
   </SafeAreaView></SafeAreaProvider>
 }

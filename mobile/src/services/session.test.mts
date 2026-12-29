@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { fixture } from '../../fixture/auth.mts'
 import { createApi, ApiError } from './api.ts'
 import { createSession, StorageError } from './session.ts'
-import { emailError, passwordError } from './validation.ts'
+import { confirmError, emailError, passwordError } from './validation.ts'
 
 const email = 'tester@example.test'
 const password = 'fictional-12'
@@ -37,6 +37,8 @@ test('a 403 deletion recheck keeps the current session and makes one request', a
 
 test('email and password boundaries including Unicode and outer spaces', () => {
   assert.equal(emailError(' tester@example.test '), '')
+  assert.equal(confirmError('twelve-chars', 'twelve-chars'), '')
+  for (const other of ['', 'Twelve-chars', 'twelve-chars ']) assert.ok(confirmError('twelve-chars', other))
   for (const bad of ['', 'a@', 'two words@example.test', 'a@b..c', '.a@b.test', 'a..b@c.test', 'a@-b.test', 'a@b.test@d.test']) assert.ok(emailError(bad))
   for (const length of [11, 12, 128, 129]) {
     assert.equal(!passwordError('🌱'.repeat(length)), length === 12 || length === 128)

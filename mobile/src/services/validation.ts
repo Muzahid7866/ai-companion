@@ -13,3 +13,7 @@ export function passwordError(password: string) {
   if (length < 12 || length > 128) return 'Use 12–128 characters.'
   return password.trim() === password ? '' : 'Remove spaces at the beginning or end.'
 }
+
+export function confirmError(password: string, confirm: string) {
+  return password === confirm ? '' : 'Passwords don’t match.'
+}
