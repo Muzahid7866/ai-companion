@@ -28,7 +28,7 @@ Test files run one at a time because each one resets that database.
 
 | Working | Not finished |
 |---|---|
-| `POST /v1/register`, `POST /v1/login`, `DELETE /v1/session`, `DELETE /v1/me` | Real speech (Sarvam): built but never run against the live service |
+| `POST /v1/register`, `POST /v1/login`, `DELETE /v1/session`, `DELETE /v1/me` | Real speech (Sarvam): works live with synthetic recordings, not yet from a phone |
 | `POST /v1/chat`, `GET /v1/messages`, `DELETE /v1/messages` (mock AI by default) | Real AI: built but never run against the live service |
 | `POST /v1/memories`, `GET /v1/memories?q=`, `DELETE /v1/memories/{id}` | Persona wording: provisional (client question 5) |
 | `POST /v1/voice` (mock speech only) | |
@@ -42,8 +42,8 @@ Test files run one at a time because each one resets that database.
   automatically, and setting a key alone does not turn it on. The mobile app must show its
   "sent to an outside AI service" notice before real users.
 - **`SPEECH_PROVIDER=sarvam` is paid** and needs `SARVAM_API_KEY`. It was chosen for Hindi and Hinglish
-  because OpenAI's MP3 endpoint (`/v1/audio/speech`) shuts down on 6 January 2027. Tested only with a
-  fake server. Transcripts come back in Latin letters. Only the first 2,500 characters of a reply are
+  because OpenAI's MP3 endpoint (`/v1/audio/speech`) shuts down on 6 January 2027. Checked live on
+  29 Dec 2026 with synthetic Hinglish and English recordings; `npm run try:sarvam` repeats a small check. Transcripts come back in Latin letters. Only the first 2,500 characters of a reply are
   spoken; the full text is still shown.
 - **Privacy:** by default Sarvam may use submitted content to train its models and keeps it for
   30 days (policy of 29 July 2026). Opt out in the Sarvam account before sending any real recording.
