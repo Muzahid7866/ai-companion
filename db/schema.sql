@@ -3,7 +3,11 @@ CREATE TABLE users (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  email text UNIQUE NOT NULL CHECK(email=lower(trim(email)) AND email<>''),
  password_hash text NOT NULL,
- created_at timestamptz NOT NULL DEFAULT now()
+ created_at timestamptz NOT NULL DEFAULT now(),
+ name text NOT NULL DEFAULT '' CHECK(length(name)<=80),
+ phone text NOT NULL DEFAULT '' CHECK(length(phone)<=25),
+ city text NOT NULL DEFAULT '' CHECK(length(city)<=80),
+ language text NOT NULL DEFAULT 'English' CHECK(language IN ('English','Hindi','Hinglish'))
 );
 CREATE TABLE sessions (
  token_digest bytea PRIMARY KEY, owner_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,

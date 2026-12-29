@@ -1,6 +1,6 @@
 # API
 
-Node 24, Express and TypeScript server for contract 0.2 (`docs/api.md`). Claude.ai owns this folder.
+Node 24, Express and TypeScript server for contract 0.3 (`docs/api.md`). Claude.ai owns this folder.
 Node runs the TypeScript directly, so there is no build step.
 
 ## Setup
@@ -28,7 +28,7 @@ Test files run one at a time because each one resets that database.
 
 | Working | Not finished |
 |---|---|
-| `POST /v1/register`, `POST /v1/login`, `DELETE /v1/session`, `DELETE /v1/me` | Real speech (Sarvam): works live with synthetic recordings, not yet from a phone |
+| `POST /v1/register`, `POST /v1/login`, `DELETE /v1/session`, `GET`/`PUT`/`DELETE /v1/me` | Real speech (Sarvam): works live with synthetic recordings, not yet from a phone |
 | `POST /v1/chat`, `GET /v1/messages`, `DELETE /v1/messages` (mock AI by default) | Real AI (OpenAI): works live with synthetic messages, not yet from the app |
 | `POST /v1/memories`, `GET /v1/memories?q=`, `DELETE /v1/memories/{id}` | Persona wording: provisional (client question 5) |
 | `POST /v1/voice` (mock speech only) | |
