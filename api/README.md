@@ -1,6 +1,6 @@
 # API
 
-Node 24, Express and TypeScript server for contract 0.3 (`docs/api.md`). Claude.ai owns this folder.
+Node 24, Express and TypeScript server for contract 0.4 (`docs/api.md`). Claude.ai owns this folder.
 Node runs the TypeScript directly, so there is no build step.
 
 ## Setup
@@ -28,10 +28,11 @@ Test files run one at a time because each one resets that database.
 
 | Working | Not finished |
 |---|---|
-| `POST /v1/register`, `POST /v1/login`, `DELETE /v1/session`, `GET`/`PUT`/`DELETE /v1/me` | Real speech (Sarvam): works live with synthetic recordings, not yet from a phone |
-| `POST /v1/chat`, `GET /v1/messages`, `DELETE /v1/messages` (mock AI by default) | Real AI (OpenAI): works live with synthetic messages, not yet from the app |
-| `POST /v1/memories`, `GET /v1/memories?q=`, `DELETE /v1/memories/{id}` | Persona wording: provisional (client question 5) |
+| `POST /v1/register`, `POST /v1/login`, `DELETE /v1/session`, `GET`/`PUT`/`DELETE /v1/me`, `PUT /v1/me/password`, `/v1/sessions`, `GET /v1/me/export` | Real speech (Sarvam): works live with synthetic recordings, not yet from a phone |
+| `POST /v1/chat`, `GET`/`DELETE /v1/messages`, `/v1/messages/search`, `/v1/messages/{id}` (mock AI by default) | Real AI (OpenAI): works live with synthetic messages, not yet from the app |
+| `POST`/`GET /v1/memories`, `PATCH`/`DELETE /v1/memories/{id}` | Persona wording: provisional (client question 5) |
 | `POST /v1/voice` (mock speech only) | |
+| `/v1/moods`, `/v1/goals`, `/v1/settings`, `/v1/usage` | Screens in the app |
 
 - By default nothing is paid. Chat replies are fixed `[Demo]` lines; voice notes get a fixed
   `[Demo transcript]` and one sample MP3.
@@ -53,10 +54,11 @@ Test files run one at a time because each one resets that database.
 ## Behaviour to know
 
 - Login attempts are counted in memory per email and IP. Counts reset on restart and are not shared
-  between processes. A successful login clears them.
+  between processes. A successful login clears them. Changing the password and deleting the account
+  share a second count per account, with the same limits.
 - Behind a reverse proxy every client would share one IP. Configure Express `trust proxy` before hosting.
-- Chat sends the provider the persona, the new text, that persona's last 10 messages and the one
-  selected note. Both messages are saved in one transaction, only after the provider answers.
+- Chat sends the provider the persona, the new text, that persona's last 10 messages, the reply
+  settings and the one selected note and goal. Moods are never sent. Both messages are saved in one transaction, only after the provider answers.
 - A provider error, an empty reply or more than 15 seconds of provider work in one request returns
   `503 PROVIDER_DOWN` and saves nothing. The call is not retried. Keep this limit below the app's own
   20 seconds, or the server saves turns the app has already reported as failed.

@@ -1,12 +1,12 @@
-import type { Pool } from 'pg'
+import type { Pool, PoolClient } from 'pg'
 
 export type Details = { name: string; phone: string; city: string; language: 'English' | 'Hindi' | 'Hinglish' }
 export type ProfileRow = Details & { id: string; email: string; createdAt: Date }
 
 const columns = 'id, email, name, phone, city, language, created_at AS "createdAt"'
 
-export async function findProfile(pool: Pool, ownerId: string): Promise<ProfileRow | undefined> {
-  const { rows } = await pool.query<ProfileRow>(`SELECT ${columns} FROM users WHERE id = $1`, [ownerId])
+export async function findProfile(db: Pool | PoolClient, ownerId: string): Promise<ProfileRow | undefined> {
+  const { rows } = await db.query<ProfileRow>(`SELECT ${columns} FROM users WHERE id = $1`, [ownerId])
   return rows[0]
 }
 

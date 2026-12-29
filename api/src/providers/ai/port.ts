@@ -1,6 +1,14 @@
 export type Persona = 'companion' | 'coach'
 export type ChatMessage = { role: 'user' | 'assistant'; text: string }
 
+/** How the user wants replies to read. */
+export type ReplySettings = {
+  replyLength: 'short' | 'medium' | 'long'
+  /** auto follows the language of each message. */
+  replyLanguage: 'auto' | 'English' | 'Hindi' | 'Hinglish'
+  replyTone: 'gentle' | 'balanced' | 'direct'
+}
+
 export type ReplyRequest = {
   persona: Persona
   /** Oldest first, at most the persona's last 10 messages. */
@@ -8,6 +16,9 @@ export type ReplyRequest = {
   text: string
   /** Text of the one saved note the user selected, if any. */
   note?: string
+  /** The one goal the user selected, with its steps, as plain text. */
+  goal?: string
+  settings: ReplySettings
 }
 
 /** Every AI provider implements this. Nothing may fall back to a paid provider automatically. */

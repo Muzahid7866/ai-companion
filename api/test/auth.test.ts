@@ -46,7 +46,7 @@ test('register returns a session and stores only hashes', async () => {
   const response = await register(email)
   assertSession(response, 201)
   const { rows } = await pool.query(
-    'SELECT password_hash, token_digest FROM users JOIN sessions ON owner_id = id WHERE email = $1', [email])
+    'SELECT password_hash, token_digest FROM users JOIN sessions ON owner_id = users.id WHERE email = $1', [email])
   assert.equal(rows.length, 1)
   assert.match(rows[0].password_hash, /^\$argon2id\$/)
   assert.deepEqual(rows[0].token_digest, digest(response.body.token))

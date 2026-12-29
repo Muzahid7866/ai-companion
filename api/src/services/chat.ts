@@ -1,18 +1,25 @@
 import type { Pool } from 'pg'
+import { findGoal, type Goal } from '../db/goals.ts'
 import { findMemoryText } from '../db/memories.ts'
-import { deleteMessages, insertMessage, latestMessages, type Message } from '../db/messages.ts'
+import {
+  deleteMessage, deleteMessages, findMessageSeq, insertMessage, latestMessages, searchMessages, updateMessage,
+  type FoundMessage, type Message, type MessageChange, type MessageSearch,
+} from '../db/messages.ts'
 import { transaction } from '../db/pool.ts'
+import { findReplySettings } from '../db/settings.ts'
 import { refundUsage, takeUsage, type UsageLimits } from '../db/usage.ts'
 import { CRISIS_REPLY, isCrisis } from '../lib/crisis.ts'
-import { ApiError, isMissingOwner } from '../lib/errors.ts'
+import { ApiError, ownerRequired } from '../lib/errors.ts'
 import { logError } from '../lib/log.ts'
-import type { AiProvider, Persona } from '../providers/ai/port.ts'
+import type { AiProvider, Persona, ReplySettings } from '../providers/ai/port.ts'
 import type { SpeechProvider } from '../providers/speech/port.ts'
 
 /** Contract 0.2: the model sees only the current persona's last 10 messages. */
 export const CONTEXT_MESSAGES = 10
 /** Contract 0.2: GET /messages returns the latest 50. */
 export const HISTORY_MESSAGES = 50
+/** Contract 0.4: a message search returns at most the newest 50 matches. */
+const SEARCH_MESSAGES = 50
 /**
  * All provider work in one request. The app gives up after 20 seconds, so the server must stop
  * first: otherwise it saves a turn, and pays for it, after the app has already shown a failure.
@@ -20,8 +27,20 @@ export const HISTORY_MESSAGES = 50
 const PROVIDER_TIMEOUT_MS = 15_000
 
 export type Turn = { user: Message; assistant: Message }
+export type MessagePage = { items: Message[]; hasMore: boolean }
+/** Items the user attached to this one message. */
+export type Attached = { memoryId?: string | undefined; goalId?: string | undefined }
+type AttachedText = { note?: string; goal?: string }
 export type VoiceTurn = Turn & { audioBase64: string }
 export type ChatService = ReturnType<typeof createChatService>
+
+function describeGoal({ title, details, targetDate, status, steps }: Goal): string {
+  return [
+    `${title} (${status}${targetDate ? `, target date ${targetDate}` : ''})`,
+    ...(details ? [details] : []),
+    ...steps.map(step => `- [${step.done ? 'done' : 'to do'}] ${step.text}`),
+  ].join('\n')
+}
 
 type Providers = { ai: AiProvider; speech: SpeechProvider; limits: UsageLimits; timeoutMs?: number }
 
@@ -50,21 +69,20 @@ export function createChatService(pool: Pool, { ai, speech, limits, timeoutMs = 
 
   const nonblank = (value: unknown) => typeof value === 'string' && value.trim() !== ''
 
-  async function selectedNote(ownerId: string, memoryId?: string): Promise<string | undefined> {
-    if (memoryId === undefined) return undefined
-    const note = await findMemoryText(pool, ownerId, memoryId)
-    if (note === undefined) throw new ApiError('NOT_FOUND', 'Note not found')
-    return note
-  }
-
-  /** An account deleted during the request ends it like any other lost session. */
-  async function ownerRequired<T>(write: Promise<T>): Promise<T> {
-    try {
-      return await write
-    } catch (error) {
-      if (isMissingOwner(error)) throw new ApiError('UNAUTHORIZED', 'Sign in again')
-      throw error
+  /** Only the items the user chose for this message ever reach the provider. */
+  async function attachedText(ownerId: string, { memoryId, goalId }: Attached): Promise<AttachedText> {
+    const attached: AttachedText = {}
+    if (memoryId !== undefined) {
+      const note = await findMemoryText(pool, ownerId, memoryId)
+      if (note === undefined) throw new ApiError('NOT_FOUND', 'Note not found')
+      attached.note = note
     }
+    if (goalId !== undefined) {
+      const goal = await findGoal(pool, ownerId, goalId)
+      if (goal === undefined) throw new ApiError('NOT_FOUND', 'Goal not found')
+      attached.goal = describeGoal(goal)
+    }
+    return attached
   }
 
   /** Runs provider work under the daily limit and one deadline; a provider failure gives the call back. */
@@ -87,12 +105,20 @@ export function createChatService(pool: Pool, { ai, speech, limits, timeoutMs = 
     }
   }
 
+  /** A long spoken reply would not fit the deadline, so voice notes get a medium one at most. */
+  async function replySettings(ownerId: string, spoken: boolean): Promise<ReplySettings> {
+    const settings = await findReplySettings(pool, ownerId)
+    if (!settings) throw new ApiError('UNAUTHORIZED', 'Sign in again')
+    return spoken && settings.replyLength === 'long' ? { ...settings, replyLength: 'medium' } : settings
+  }
+
   async function reply(
-    signal: AbortSignal, ownerId: string, persona: Persona, text: string, note?: string,
+    signal: AbortSignal, ownerId: string, persona: Persona, text: string, attached: AttachedText, spoken: boolean,
   ): Promise<string> {
+    const settings = await replySettings(ownerId, spoken)
     const history = (await latestMessages(pool, ownerId, persona, CONTEXT_MESSAGES))
       .map(({ role, text }) => ({ role, text }))
-    const request = { persona, history, text, ...(note === undefined ? {} : { note }) }
+    const request = { persona, history, text, settings, ...attached }
     return callProvider(`ai/${ai.name}`, signal, () => ai.reply(request, signal), nonblank)
   }
 
@@ -115,19 +141,19 @@ export function createChatService(pool: Pool, { ai, speech, limits, timeoutMs = 
   }
 
   return {
-    async send(ownerId: string, persona: Persona, text: string, memoryId?: string): Promise<Turn> {
-      const note = await selectedNote(ownerId, memoryId)
+    async send(ownerId: string, persona: Persona, text: string, chosen: Attached = {}): Promise<Turn> {
+      const attached = await attachedText(ownerId, chosen)
       // No provider and no daily limit stands between the user and the helpline.
       const answer = isCrisis(text) ? CRISIS_REPLY
-        : await limited(ownerId, 0, signal => reply(signal, ownerId, persona, text, note))
+        : await limited(ownerId, 0, signal => reply(signal, ownerId, persona, text, attached, false))
       return saveTurn(ownerId, persona, text, answer)
     },
 
     /** The audio is only passed to the speech provider and is never stored. */
     async sendVoice(
-      ownerId: string, persona: Persona, audio: Buffer, seconds: number, memoryId?: string,
+      ownerId: string, persona: Persona, audio: Buffer, seconds: number, chosen: Attached = {},
     ): Promise<VoiceTurn> {
-      const note = await selectedNote(ownerId, memoryId)
+      const attached = await attachedText(ownerId, chosen)
       const { transcript, answer, spoken } = await limited(ownerId, Math.ceil(seconds), async signal => {
         const heard = await callProvider(`speech/${speech.name}`, signal,
           () => speech.transcribe(audio, signal), nonblank)
@@ -135,15 +161,35 @@ export function createChatService(pool: Pool, { ai, speech, limits, timeoutMs = 
         if ([...transcript].length > 2000) throw new ApiError('INVALID_INPUT', 'The recording is too long')
         if (isCrisis(transcript))
           return { transcript, answer: CRISIS_REPLY, spoken: await speakCrisisReply(signal) }
-        const answer = await reply(signal, ownerId, persona, transcript, note)
+        const answer = await reply(signal, ownerId, persona, transcript, attached, true)
         return { transcript, answer, spoken: await speak(signal, answer) }
       })
       const turn = await saveTurn(ownerId, persona, transcript, answer)
       return { ...turn, audioBase64: spoken.toString('base64') }
     },
 
-    history(ownerId: string, persona: Persona): Promise<Message[]> {
-      return latestMessages(pool, ownerId, persona, HISTORY_MESSAGES)
+    /** The latest 50 messages, or the 50 just before the given one. One extra row shows if there are more. */
+    async history(ownerId: string, persona: Persona, before?: string): Promise<MessagePage> {
+      const seq = before === undefined ? undefined : await findMessageSeq(pool, ownerId, persona, before)
+      if (before !== undefined && seq === undefined) throw new ApiError('NOT_FOUND', 'Message not found')
+      const rows = await latestMessages(pool, ownerId, persona, HISTORY_MESSAGES + 1, seq)
+      return { items: rows.slice(-HISTORY_MESSAGES), hasMore: rows.length > HISTORY_MESSAGES }
+    },
+
+    search(ownerId: string, search: MessageSearch): Promise<FoundMessage[]> {
+      return searchMessages(pool, ownerId, search, SEARCH_MESSAGES)
+    },
+
+    /** Feedback is stored for the user only and is never sent to the provider. */
+    async change(ownerId: string, id: string, change: MessageChange): Promise<Message> {
+      const message = await updateMessage(pool, ownerId, id, change)
+      if (message === 'not-a-reply') throw new ApiError('INVALID_INPUT', 'Only replies can get feedback')
+      if (!message) throw new ApiError('NOT_FOUND', 'Message not found')
+      return message
+    },
+
+    async remove(ownerId: string, id: string): Promise<void> {
+      if (!await deleteMessage(pool, ownerId, id)) throw new ApiError('NOT_FOUND', 'Message not found')
     },
 
     clear(ownerId: string, persona: Persona): Promise<void> {

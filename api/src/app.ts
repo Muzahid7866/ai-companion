@@ -8,13 +8,19 @@ import { mockAiProvider } from './providers/ai/mock.ts'
 import type { AiProvider } from './providers/ai/port.ts'
 import { mockSpeechProvider } from './providers/speech/mock.ts'
 import type { SpeechProvider } from './providers/speech/port.ts'
+import { accountRoutes } from './routes/account.ts'
 import { authRoutes } from './routes/auth.ts'
 import { chatRoutes } from './routes/chat.ts'
+import { goalRoutes } from './routes/goals.ts'
 import { memoryRoutes } from './routes/memories.ts'
+import { moodRoutes } from './routes/moods.ts'
 import { profileRoutes } from './routes/profile.ts'
+import { createAccountService } from './services/account.ts'
 import { createAuthService } from './services/auth.ts'
 import { createChatService } from './services/chat.ts'
+import { createGoalService } from './services/goals.ts'
 import { createMemoryService } from './services/memories.ts'
+import { createMoodService } from './services/moods.ts'
 import { createProfileService } from './services/profile.ts'
 
 type AppConfig = Pick<Env, 'SESSION_TTL_HOURS' | 'LOGIN_MAX_ATTEMPTS' | 'LOGIN_WINDOW_MINUTES'>
@@ -35,10 +41,7 @@ export function createApp(pool: Pool, config: AppConfig, deps: Dependencies = {}
     ai, speech, limits,
     ...(providerTimeoutMs === undefined ? {} : { timeoutMs: providerTimeoutMs }),
   })
-  const loginLimiter = new AttemptLimiter({
-    maxAttempts: config.LOGIN_MAX_ATTEMPTS,
-    windowMs: config.LOGIN_WINDOW_MINUTES * 60_000,
-  })
+  const attempts = { maxAttempts: config.LOGIN_MAX_ATTEMPTS, windowMs: config.LOGIN_WINDOW_MINUTES * 60_000 }
 
   const app = express()
   app.disable('x-powered-by')
@@ -47,10 +50,13 @@ export function createApp(pool: Pool, config: AppConfig, deps: Dependencies = {}
     res.set('Cache-Control', 'no-store')
     next()
   })
-  app.use('/v1', authRoutes(auth, loginLimiter))
+  app.use('/v1', authRoutes(auth, new AttemptLimiter(attempts), new AttemptLimiter(attempts)))
+  app.use('/v1', accountRoutes(auth, createAccountService(pool, limits)))
   app.use('/v1', profileRoutes(auth, createProfileService(pool)))
   app.use('/v1', chatRoutes(auth, chat))
   app.use('/v1', memoryRoutes(auth, createMemoryService(pool)))
+  app.use('/v1', moodRoutes(auth, createMoodService(pool)))
+  app.use('/v1', goalRoutes(auth, createGoalService(pool)))
   app.use(notFound)
   app.use(handleErrors)
   return app
