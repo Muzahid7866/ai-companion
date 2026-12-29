@@ -8,7 +8,8 @@ import type { ChatService } from '../services/chat.ts'
 const persona = z.enum(['companion', 'coach'])
 
 // Length counts characters rather than UTF-16 units, matching the database check.
-const text = z.string().trim().refine(value => value !== '' && [...value].length <= 2000)
+// PostgreSQL text cannot hold a NUL character.
+const text = z.string().trim().refine(value => value !== '' && !value.includes('\0') && [...value].length <= 2000)
 
 export const chatSchema = z.object({ persona, text, memoryId: z.uuid().optional() }).strict()
 export const personaQuerySchema = z.object({ persona }).strict()

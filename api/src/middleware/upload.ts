@@ -31,9 +31,19 @@ export function voiceUpload(fieldsSchema: ZodType): RequestHandler {
     let problem: ApiError | undefined
     let files = 0
     const fail = (error: ApiError) => { problem ??= error }
+    // The parser can report an error and then close, but the request is answered once.
+    let finished = false
+    const finish = (error?: ApiError) => {
+      if (finished) return
+      finished = true
+      if (error) next(error)
+      else next()
+    }
 
     parser.on('file', (name, stream, info) => {
       files++
+      // A body that ends inside the file errors on this stream; unhandled, it would crash the server.
+      stream.on('error', () => fail(new ApiError('INVALID_INPUT', 'The upload could not be read')))
       if (name !== 'audio' || info.mimeType !== 'audio/mp4') {
         fail(new ApiError('INVALID_INPUT', 'Attach one audio/mp4 recording as "audio"'))
         stream.resume()
@@ -51,21 +61,22 @@ export function voiceUpload(fieldsSchema: ZodType): RequestHandler {
     parser.on('error', () => {
       req.unpipe(parser)
       req.resume()
-      next(new ApiError('INVALID_INPUT', 'The upload could not be read'))
+      finish(problem ?? new ApiError('INVALID_INPUT', 'The upload could not be read'))
     })
     parser.on('close', () => {
-      if (problem) return next(problem)
-      if (files !== 1) return next(new ApiError('INVALID_INPUT', 'Attach one audio/mp4 recording as "audio"'))
+      if (finished) return
+      if (problem) return finish(problem)
+      if (files !== 1) return finish(new ApiError('INVALID_INPUT', 'Attach one audio/mp4 recording as "audio"'))
       const result = fieldsSchema.safeParse(fields)
-      if (!result.success) return next(new ApiError('INVALID_INPUT', 'Check the submitted fields'))
+      if (!result.success) return finish(new ApiError('INVALID_INPUT', 'Check the submitted fields'))
       const audio = Buffer.concat(chunks)
       const seconds = mp4DurationSeconds(audio)
       if (seconds === undefined || seconds <= 0)
-        return next(new ApiError('INVALID_INPUT', 'The recording could not be read'))
+        return finish(new ApiError('INVALID_INPUT', 'The recording could not be read'))
       if (seconds > MAX_AUDIO_SECONDS)
-        return next(new ApiError('INVALID_INPUT', 'Recordings can be up to 30 seconds'))
+        return finish(new ApiError('INVALID_INPUT', 'Recordings can be up to 30 seconds'))
       res.locals.upload = { fields: result.data, audio } satisfies VoiceUpload<unknown>
-      next()
+      finish()
     })
     req.pipe(parser)
   }

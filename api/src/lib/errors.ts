@@ -13,6 +13,11 @@ const STATUS = {
 
 export type ErrorCode = keyof typeof STATUS
 
+/** PostgreSQL refused a row because its owner no longer exists: the account was deleted meanwhile. */
+export function isMissingOwner(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === '23503'
+}
+
 /** An error whose message is safe to show to the client. */
 export class ApiError extends Error {
   readonly code: ErrorCode

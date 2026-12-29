@@ -20,7 +20,7 @@ type AppConfig = Pick<Env, 'SESSION_TTL_HOURS' | 'LOGIN_MAX_ATTEMPTS' | 'LOGIN_W
 type Dependencies = {
   ai?: AiProvider
   speech?: SpeechProvider
-  /** Per provider call. Defaults to 30 seconds. */
+  /** For all provider work in one request. Defaults to 15 seconds. */
   providerTimeoutMs?: number
   /** Provider calls (chat or voice) per user per UTC day. */
   providerDailyLimit?: number

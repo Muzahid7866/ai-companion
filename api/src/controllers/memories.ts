@@ -6,13 +6,14 @@ import { validatedQuery } from '../middleware/validate.ts'
 import type { MemoryService } from '../services/memories.ts'
 
 // Length counts characters rather than UTF-16 units, matching the database check.
-const noteText = z.string().trim().refine(value => value !== '' && [...value].length <= 500)
+// PostgreSQL text cannot hold a NUL character.
+const noteText = z.string().trim().refine(value => value !== '' && !value.includes('\0') && [...value].length <= 500)
 
 export const noteSchema = z.object({ text: noteText }).strict()
 
 // An empty or blank q lists every note, as if it were left out.
 export const noteQuerySchema = z.object({
-  q: z.string().max(500).transform(value => value.trim() || undefined).optional(),
+  q: z.string().max(500).refine(value => !value.includes('\0')).transform(value => value.trim() || undefined).optional(),
 }).strict()
 
 const noteId = z.uuid()

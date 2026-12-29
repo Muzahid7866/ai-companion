@@ -52,11 +52,12 @@ test('the limiter keeps a bounded number of keys', () => {
 })
 
 test('the AI provider is a labelled mock', async () => {
-  assert.match(await mockAiProvider.reply({ persona: 'coach', history: [], text: 'Hi' }), /^\[Demo\]/)
+  assert.match(await mockAiProvider.reply({ persona: 'coach', history: [], text: 'Hi' }, AbortSignal.timeout(1000)), /^\[Demo\]/)
 })
 
-test('the only selectable AI provider is the mock', () => {
+test('only mock AI providers are selectable', () => {
   assert.equal(selectAiProvider('mock'), mockAiProvider)
+  assert.equal(selectAiProvider('mock-down').name, 'mock-down')
 })
 
 test('the daily provider limit resets at midnight UTC', () => {

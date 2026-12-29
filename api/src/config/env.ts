@@ -12,8 +12,9 @@ const schema = z.object({
   SESSION_TTL_HOURS: integer(1, 24).default(24),
   LOGIN_MAX_ATTEMPTS: integer(1, 100).default(5),
   LOGIN_WINDOW_MINUTES: integer(1, 1440).default(15),
-  AI_PROVIDER: z.enum(['mock']).default('mock'),
-  SPEECH_PROVIDER: z.enum(['mock']).default('mock'),
+  // mock-down is the mock with every call failing, to show an outage in a demo.
+  AI_PROVIDER: z.enum(['mock', 'mock-down']).default('mock'),
+  SPEECH_PROVIDER: z.enum(['mock', 'mock-down']).default('mock'),
   // Placeholder until the client sets a usage cap (Client-Scope question 9).
   PROVIDER_DAILY_LIMIT: integer(1, 100_000).default(200),
 })

@@ -35,7 +35,8 @@ Test files run one at a time because each one resets that database.
 
 - `src/providers/ai` and `src/providers/speech` have the provider interfaces and mocks only. Chat
   replies are fixed `[Demo]` lines, voice notes get a fixed `[Demo transcript]` and one sample MP3.
-  There is no real AI or speech yet; `AI_PROVIDER` and `SPEECH_PROVIDER` accept only `mock`.
+  There is no real AI or speech yet; `AI_PROVIDER` and `SPEECH_PROVIDER` accept only `mock`
+  and `mock-down`, which fails every call so you can show an outage. Restart the server to switch.
 - `mock.mjs` is the old chat fixture. It also uses port 3000, so do not run both at once.
 
 ## Behaviour to know
@@ -45,8 +46,16 @@ Test files run one at a time because each one resets that database.
 - Behind a reverse proxy every client would share one IP. Configure Express `trust proxy` before hosting.
 - Chat sends the provider the persona, the new text, that persona's last 10 messages and the one
   selected note. Both messages are saved in one transaction, only after the provider answers.
-- A provider error, an empty reply or no reply within 30 seconds returns `503 PROVIDER_DOWN` and
-  saves nothing. The call is not retried.
+- A provider error, an empty reply or more than 15 seconds of provider work in one request returns
+  `503 PROVIDER_DOWN` and saves nothing. The call is not retried. Keep this limit below the app's own
+  20 seconds, or the server saves turns the app has already reported as failed.
+- A message that sounds like suicide or self-harm (English, Hinglish or Hindi) gets a fixed reply with
+  the Tele-MANAS helpline, 14416, instead of a model reply. It works during an AI outage and after the
+  daily limit; a voice note still has to be transcribed first. If speech fails, `audioBase64` is empty
+  and the text still arrives. `src/lib/crisis.ts` is a phrase list and misses indirect wording, so
+  have it reviewed before real users.
+- Chat, notes and searches containing a NUL character get `400`. If the account is deleted while a
+  reply is pending, the request gets `401` and saves nothing.
 - `POST /v1/voice` takes multipart `persona`, optional `memoryId` and one `audio` file
   (`audio/mp4`, at most 5 MiB and 30 seconds by its MP4 header). Over 5 MiB is `413`, over 30
   seconds or unreadable is `400`. The audio goes only to the speech provider and is never stored;
