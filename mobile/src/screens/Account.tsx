@@ -1,6 +1,7 @@
 ﻿import React, { useState } from 'react'
 import Feather from '@expo/vector-icons/Feather'
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
+import type { PreviewSetting } from '../hooks/usePreviews'
 import { Action } from '../components/Action'
 import type { Account } from '../hooks/useSession'
 import { passwordError } from '../services/validation'
@@ -51,7 +52,7 @@ function DeleteForm({ account, back }: { account: Account; back: () => void }) {
   </>
 }
 
-export function Profile({ account }: { account: Account }) {
+export function Profile({ account, previews }: { account: Account; previews: PreviewSetting }) {
   const [deleting, setDeleting] = useState(false)
   function toggle() { account.resetError(); setDeleting(!deleting) }
   useBack(deleting, () => { if (!account.busy) toggle() })
@@ -68,6 +69,17 @@ export function Profile({ account }: { account: Account }) {
         </View>
         <ErrorText text={account.error} />
         <Action label="Sign out" loading={account.busy} onPress={account.signOut} />
+      </View>
+      <View style={s.card}>
+        <View style={s.identity}>
+          <Feather name={previews.enabled ? 'eye' : 'eye-off'} size={20} color={colors.accent} />
+          <Text style={[s.label, { flex: 1 }]}>Home previews</Text>
+          <Switch accessibilityLabel="Home previews" value={previews.enabled}
+            disabled={previews.busy || account.busy} onValueChange={previews.change}
+            trackColor={{ true: colors.accent, false: colors.border }} />
+        </View>
+        <Text style={s.hint}>Show message, draft and note text on Home for all accounts on this device.</Text>
+        {!!previews.error && <Text accessibilityRole="alert" style={s.error}>{previews.error}</Text>}
       </View>
       <View style={s.card}>
         <View style={s.identity}>

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { dayLabel, matches } from './history.ts'
+import { dayLabel, matches, preview } from './history.ts'
 import type { Message } from '../types/contract'
 
 function item(text: string, time: Date): Message {
@@ -15,6 +15,15 @@ test('search preserves order, treats punctuation literally and normalizes Unicod
   assert.deepEqual(matches(rows, 'नमस्ते'), [rows[3]])
   assert.deepEqual(matches(rows, 'tomorrow'), [])
   assert.equal(matches(rows, '  '), rows)
+})
+
+test('Home hides both drafts and saved text while previews are disabled', () => {
+  for (const draft of ['', 'unfinished']) {
+    assert.equal(preview(false, draft, 'private note', 'fallback'), 'Preview hidden')
+  }
+  assert.equal(preview(true, 'idea', 'saved', 'fallback'), 'Draft · idea')
+  assert.equal(preview(true, '', 'saved', 'fallback'), 'saved')
+  assert.equal(preview(true, '', undefined, 'fallback'), 'fallback')
 })
 
 test('local day boundaries group messages even across the new year', () => {

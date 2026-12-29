@@ -7,7 +7,7 @@ import type { Persona, Message, Note, Turn } from '../types/contract'
 import { Voice } from '../components/Voice'
 import { useBack } from '../hooks/useBack'
 import type { Drafts, Change } from '../services/drafts'
-import { dayLabel, matches } from '../services/history'
+import { dayLabel, matches, preview } from '../services/history'
 import Feather from '@expo/vector-icons/Feather'
 
 export type Tab = 'Home' | 'Chat' | 'Memory' | 'Profile'
@@ -21,6 +21,7 @@ type Props = {
   drafts: Drafts
   edit: (change: Change) => void
   typing: boolean
+  showPreviews: boolean
 }
 
 const names = { companion: 'Companion', coach: 'Career Coach' }
@@ -297,7 +298,7 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
   </View>
 }
 
-function Home({ api, drafts, persona, choose, navigate, startVoice }: Props & { startVoice: () => void }) {
+function Home({ api, drafts, persona, choose, navigate, startVoice, showPreviews }: Props & { startVoice: () => void }) {
   const [recent, setRecent] = useState<Partial<Record<Persona, Message>>>({})
   const [notes, setNotes] = useState<Note[]>()
   const [failed, setFailed] = useState(false)
@@ -357,8 +358,8 @@ function Home({ api, drafts, persona, choose, navigate, startVoice }: Props & { 
                 <Text style={s.entryTitle}>{names[p]}</Text>
                 {message && <Text style={s.small}>{new Date(message.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}</Text>}
               </View>
-              <Text numberOfLines={1} style={s.preview}>{drafts[p] ? 'Draft · ' + drafts[p] :
-                message?.text || (p === 'coach' ? 'Plan your next career move' : 'Talk about your day')}</Text>
+              <Text numberOfLines={1} style={s.preview}>{preview(showPreviews, drafts[p], message?.text,
+                p === 'coach' ? 'Plan your next career move' : 'Talk about your day')}</Text>
             </View>
             <Feather name="chevron-right" size={17} color={c.muted} />
           </Pressable>
@@ -371,8 +372,8 @@ function Home({ api, drafts, persona, choose, navigate, startVoice }: Props & { 
         style={({ pressed }) => [s.panel, s.entry, pressed && { opacity: .7 }]}>
         <View style={[s.avatar, { backgroundColor: '#FFF1D9' }]}><Feather name="bookmark" size={21} color="#915C16" /></View>
         <View style={s.details}>
-          <Text style={s.entryTitle}>{drafts.memory ? 'Continue note' : notes?.length ? notes.length + (notes.length === 1 ? ' saved note' : ' saved notes') : 'Saved notes'}</Text>
-          <Text numberOfLines={1} style={s.preview}>{drafts.memory || notes?.[0]?.text || 'Keep details for later'}</Text>
+          <Text style={s.entryTitle}>{showPreviews && drafts.memory ? 'Continue note' : notes?.length ? notes.length + (notes.length === 1 ? ' saved note' : ' saved notes') : 'Saved notes'}</Text>
+          <Text numberOfLines={1} style={s.preview}>{preview(showPreviews, drafts.memory, notes?.[0]?.text, 'Keep details for later')}</Text>
         </View>
         <Feather name="chevron-right" size={17} color={c.muted} />
       </Pressable>

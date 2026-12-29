@@ -4,6 +4,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { Keyboard, Image } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { useBack } from './src/hooks/useBack'
+import { usePreviews } from './src/hooks/usePreviews'
 import { emptyDrafts, updateDraft } from './src/services/drafts'
 import type { Persona } from './src/types/contract'
 import { Workspace, type Tab } from './src/screens/Workspace'
@@ -20,14 +21,15 @@ function SignedIn({ account, typing }: { account: Account; typing: boolean }) {
   const [tab, setTab] = useState<Tab>('Home')
   const [persona, choose] = useState<Persona>('companion')
   const [drafts, edit] = React.useReducer(updateDraft, emptyDrafts)
+  const previews = usePreviews()
   useBack(tab !== 'Home', () => {
     if (!account.busy) { account.resetError(); setTab('Home') }
   })
   return <>
     <View style={s.content}>
-      {tab === 'Profile' ? <Profile account={account} /> :
+      {tab === 'Profile' ? <Profile account={account} previews={previews} /> :
         <Workspace tab={tab} navigate={setTab} persona={persona} choose={choose} api={account.api!}
-          drafts={drafts} edit={edit} typing={typing} fixture={account.fixture} />}
+          drafts={drafts} edit={edit} typing={typing} fixture={account.fixture} showPreviews={previews.enabled} />}
     </View>
     {!typing && <View style={s.nav}>{tabs.map(t => <Pressable accessibilityRole="tab" accessibilityLabel={t}
       accessibilityState={{ selected: t === tab, disabled: account.busy }}
