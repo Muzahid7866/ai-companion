@@ -19,6 +19,22 @@ function vault() {
 }
 const status = (expected: number) => (e: unknown) => e instanceof ApiError && e.status === expected
 
+test('a 403 deletion recheck keeps the current session and makes one request', async () => {
+  const store = vault()
+  const session = { token: 'synthetic', expiresAt: new Date(Date.now() + 60000).toISOString() }
+  await store.save(JSON.stringify({ origin, session }))
+  let calls = 0
+  const client = createSession(origin, store, async (url, options) => {
+    calls++
+    assert.equal(url, origin + '/v1/me')
+    assert.equal(options?.method, 'DELETE')
+    return Response.json({ error: { code: 'WRONG_PASSWORD', message: 'Incorrect' } }, { status: 403 })
+  })
+  await assert.rejects(client.end(session, password), status(403))
+  assert.deepEqual(await client.restore(), session)
+  assert.equal(calls, 1)
+})
+
 test('email and password boundaries including Unicode and outer spaces', () => {
   assert.equal(emailError(' tester@example.test '), '')
   for (const bad of ['', 'a@', 'two words@example.test', 'a@b..c', '.a@b.test', 'a..b@c.test', 'a@-b.test', 'a@b.test@d.test']) assert.ok(emailError(bad))

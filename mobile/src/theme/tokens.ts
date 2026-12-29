@@ -1,2 +1,6 @@
-export const colors={background:'#F6F3EC',surface:'#FFFFFF',ink:'#25322B',muted:'#59665D',accent:'#345C49',accentSoft:'#DCE9DF',border:'#DFE3DB',white:'#FFFFFF',danger:'#A03C32'};
-export const space={xs:6,sm:12,md:20,lg:28,xl:40};
+export const colors = {
+  background: '#F6F7FB', surface: '#FFFFFF', ink: '#10162D', muted: '#59647A',
+  accent: '#4345BC', accentSoft: '#E9EBFF', border: '#E0E4EE',
+  white: '#FFFFFF', danger: '#AE3243',
+}
+export const space = { xs: 6, sm: 12, md: 20, lg: 28, xl: 40 }

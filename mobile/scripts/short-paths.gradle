@@ -1,0 +1,9 @@
+gradle.beforeProject { p ->
+  if (p.path == ':app' || p.path == ':expo-modules-core') {
+    p.plugins.withId(p.path == ':app' ? 'com.android.application' : 'com.android.library') {
+      p.android.externalNativeBuild.cmake.buildStagingDirectory = new File(p.path == ':app' ? 'R:/a' : 'R:/e')
+      p.android.defaultConfig.externalNativeBuild.cmake.arguments.add('-DCMAKE_OBJECT_PATH_MAX=225')
+    }
+  }
+}
+

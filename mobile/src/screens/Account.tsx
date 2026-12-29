@@ -1,10 +1,12 @@
 ﻿import React, { useState } from 'react'
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import Feather from '@expo/vector-icons/Feather'
+import { Image, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { Action } from '../components/Action'
 import type { Account } from '../hooks/useSession'
 import type { Mode } from '../services/session'
 import { emailError, passwordError } from '../services/validation'
 import { colors, space } from '../theme/tokens'
+import { useBack } from '../hooks/useBack'
 
 function ErrorText({ text }: { text: string }) {
   return text ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={s.error}>{text}</Text> : null
@@ -91,13 +93,12 @@ function Form({ account, mode, back }: {
 export function Welcome({ account }: { account: Account }) {
   const [mode, setMode] = useState<Mode | null>(null)
   function show(next: Mode | null) { account.resetError(); setMode(next) }
+  useBack(!!mode, () => { if (!account.busy) show(null) })
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
     {mode ? <Form account={account} mode={mode} back={() => show(null)} /> : <>
-      <View style={s.landscape} accessible={false}>
-        <View style={s.sun} /><View style={s.far} /><View style={s.near} />
-      </View>
-      <Text accessibilityRole="header" style={s.heading}>A moment{ '\n' }for yourself.</Text>
-      <Text style={s.body}>Welcome to Companion. Create an account or sign in to your space.</Text>
+      <Image source={require('../../assets/companion.png')} style={s.hero} />
+      <Text accessibilityRole="header" style={s.heading}>Welcome to{ '\n' }Companion</Text>
+      <Text style={s.body}>Talk through your day, plan a career move or save a thought for later.</Text>
       <ErrorText text={account.error} />
       <Action label="Create account" onPress={() => show('register')} />
       <Action secondary label="Sign in" onPress={() => show('login')} />
@@ -108,14 +109,29 @@ export function Welcome({ account }: { account: Account }) {
 export function Profile({ account }: { account: Account }) {
   const [deleting, setDeleting] = useState(false)
   function toggle() { account.resetError(); setDeleting(!deleting) }
-  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
+  useBack(deleting, () => { if (!account.busy) toggle() })
+  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.page, { justifyContent: 'flex-start', padding: 20 }]}>
     {deleting ? <Form mode="delete" account={account} back={toggle} /> : <>
       <Text accessibilityRole="header" style={s.heading}>Profile</Text>
       <View style={s.card}>
-        <Text style={s.label}>Signed in on this device</Text>
-        <Text style={s.body}>Session ends {new Date(account.expiresAt!).toLocaleString()}</Text>
+        <View style={s.identity}>
+          <View style={s.device}><Feather name="smartphone" size={22} color={colors.accent} /></View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={s.label}>Signed in on this device</Text>
+            <Text style={s.hint}>Until {new Date(account.expiresAt!).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</Text>
+          </View>
+        </View>
         <ErrorText text={account.error} />
         <Action label="Sign out" loading={account.busy} onPress={account.signOut} />
+      </View>
+      <View style={s.card}>
+        <View style={s.identity}>
+          <Feather name="shield" size={20} color={colors.accent} />
+          <Text style={s.label}>Your data</Text>
+        </View>
+        <Text style={s.body}>{account.fixture
+          ? 'This demo uses sample replies. Restarting the local server clears accounts, chats and notes.'
+          : 'Clear conversations in Chat. Delete saved notes separately in Memory.'}</Text>
       </View>
       <Pressable accessibilityRole="button" disabled={account.busy} onPress={toggle} style={s.toggle}>
         <Text style={[s.link, s.error]}>Delete account</Text>
@@ -126,13 +142,12 @@ export function Profile({ account }: { account: Account }) {
 
 const s = StyleSheet.create({
   page: { flexGrow: 1, justifyContent: 'center', padding: space.lg, gap: 16 },
-  landscape: { height: 174, borderRadius: 28, overflow: 'hidden', backgroundColor: '#EFE4CF', marginBottom: 8 },
-  sun: { position: 'absolute', right: '20%', top: 26, width: 66, height: 66, borderRadius: 33, backgroundColor: '#D88D61' },
-  far: { position: 'absolute', width: '135%', height: 240, top: 80, left: '12%', borderRadius: 200, backgroundColor: '#A0B59E', transform: [{ rotate: '-12deg' }] },
-  near: { position: 'absolute', width: '140%', height: 240, top: 110, right: '10%', borderRadius: 220, backgroundColor: colors.accent, transform: [{ rotate: '13deg' }] },
-  heading: { fontSize: 38, lineHeight: 44, letterSpacing: -1.3, fontWeight: '700', color: colors.ink },
+  hero: { width: 96, height: 96, borderRadius: 28, marginBottom: 10 },
+  identity: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  heading: { fontSize: 31, lineHeight: 38, letterSpacing: -1.3, fontWeight: '700', color: colors.ink },
   body: { fontSize: 16, lineHeight: 24, color: colors.muted, marginBottom: 8 },
-  card: { backgroundColor: colors.surface, padding: space.md, borderRadius: 20, gap: 12 },
+  device: { backgroundColor: colors.accentSoft, width: 46, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  card: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: space.md, borderRadius: 20, gap: 12 },
   group: { gap: 7 },
   label: { fontSize: 15, fontWeight: '600', color: colors.ink },
   field: { flexDirection: 'row', alignItems: 'center', borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },

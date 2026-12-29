@@ -1,10 +1,13 @@
 ﻿import React, { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Alert, Image, RefreshControl, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { colors as c, space } from '../theme/tokens'
 import { Action } from '../components/Action'
 import { ApiError, type createApi } from '../services/api'
 import type { Persona, Message, Note, Turn } from '../types/contract'
 import { Voice } from '../components/Voice'
+import { useBack } from '../hooks/useBack'
+import type { Drafts, Change } from '../services/drafts'
+import Feather from '@expo/vector-icons/Feather'
 
 export type Tab = 'Home' | 'Chat' | 'Memory' | 'Profile'
 type Props = {
@@ -14,6 +17,9 @@ type Props = {
   persona: Persona
   choose: (persona: Persona) => void
   fixture: boolean
+  drafts: Drafts
+  edit: (change: Change) => void
+  typing: boolean
 }
 
 const names = { companion: 'Companion', coach: 'Career Coach' }
@@ -26,6 +32,10 @@ function explain(e: unknown) {
       case 404: return 'This note is no longer available. Choose another note.'
       case 413: return 'Recording too large. Try a shorter one.'
       case 429: return 'Usage limit reached. Please try again later.'
+      case 408: return 'Request timed out. Reload to check before sending again.'
+      case 409: return 'A request is already in progress. Wait for it to finish, then reload.'
+      case 502: return 'Unexpected server response. Reload to check what was saved.'
+      case 500: return 'Server error. Reload to check what was saved before trying again.'
       case 503: return 'Replies are unavailable right now. Try again later.'
       case 401: return 'Session expired.'
     }
@@ -67,9 +77,9 @@ function confirm(title: string, body: string, action: () => void) {
     { text: 'Delete', style: 'destructive', onPress: action }])
 }
 
-function NoteList({ api, select }: Pick<Props, 'api'> & { select?: (note: Note) => void }) {
+function NoteList({ api, select, drafts, edit }: Pick<Props, 'api' | 'drafts' | 'edit'> & { select?: (note: Note) => void }) {
   const [notes, setNotes] = useState<Note[]>([])
-  const [draft, setDraft] = useState('')
+  const draft = drafts.memory
   const [query, setQuery] = useState('')
   const [loaded, setLoaded] = useState(false)
   const { busy, error, run } = useTask()
@@ -84,21 +94,31 @@ function NoteList({ api, select }: Pick<Props, 'api'> & { select?: (note: Note) 
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
     <Text style={s.title}>{select ? 'Share one note' : 'Saved notes'}</Text>
     <Text style={s.body}>{select ? 'This note goes with your next message only. Its text may appear in chat history.'
-      : 'Both assistants can use a note when you choose to share it.'}</Text>
+      : 'Only notes you attach are shared with a chat.'}</Text>
     {!select && <View style={s.card}>
       <TextInput accessibilityLabel="New note" multiline style={s.input} editable={!busy}
-        placeholder="Keys in the top drawer" placeholderTextColor={c.muted} value={draft} onChangeText={setDraft} />
+        placeholder="Keys in the top drawer" placeholderTextColor={c.muted} value={draft}
+        onChangeText={text => edit({ key: 'memory', text })} />
       <View style={s.between}>
         <Text style={length > 500 ? s.error : s.caption}>{length} / 500</Text>
         <Action label="Save note" disabled={busy || !loaded || !length || length > 500}
           onPress={() => run(async () => {
             const note = await api.addNote(value)
-            setNotes([note, ...notes]); setDraft(''); setQuery('')
+            setNotes([note, ...notes])
+            edit({ key: 'memory', text: '', previous: draft })
+            setQuery('')
           })} />
       </View>
     </View>}
-    <TextInput accessibilityLabel="Search notes" style={s.input} placeholderTextColor={c.muted}
-      placeholder="Search saved notes" value={query} onChangeText={setQuery} />
+    <View style={[s.row, s.search]}>
+      <Feather name="search" size={18} color={c.muted} />
+      <TextInput accessibilityLabel="Search notes" style={{ flex: 1, minHeight: 48, color: c.ink, fontSize: 16 }} placeholderTextColor={c.muted}
+        placeholder="Search saved notes" value={query} onChangeText={setQuery} />
+      {query !== '' && <Link label="Clear" onPress={() => setQuery('')} />}
+    </View>
+    {loaded && filtered.length > 0 && <Text style={s.caption} accessibilityLiveRegion="polite">
+      {filtered.length} {filtered.length === 1 ? 'note' : 'notes'}
+    </Text>}
     <Notice text={error} />
     {busy && <ActivityIndicator color={c.accent} />}
     {!!error && <Link label="Reload notes" onPress={load} disabled={busy} />}
@@ -118,13 +138,15 @@ function NoteList({ api, select }: Pick<Props, 'api'> & { select?: (note: Note) 
   </ScrollView>
 }
 
-function Conversation({ api, persona, fixture }: Props) {
+function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, initialVoice }: Props & { initialVoice: boolean }) {
   const [history, setHistory] = useState<Message[]>([])
   const [loaded, setLoaded] = useState(false)
-  const [draft, setDraft] = useState('')
+  const draft = drafts[persona]
+  const setDraft = (text: string) => edit({ key: persona, text })
   const [note, setNote] = useState<Note>()
   const [picking, setPicking] = useState(false)
-  const [voice, setVoice] = useState(false)
+  const [voice, setVoice] = useState(initialVoice)
+  useBack(picking, () => setPicking(false))
   const list = useRef<ScrollView>(null)
   const { busy, error, run } = useTask()
   const load = () => run(async () => {
@@ -138,11 +160,11 @@ function Conversation({ api, persona, fixture }: Props) {
   }
   if (picking) return <>
     <Link label="Back to chat" onPress={() => setPicking(false)} />
-    <NoteList api={api} select={n => { setNote(n); setPicking(false) }} />
+    <NoteList api={api} drafts={drafts} edit={edit} select={n => { setNote(n); setPicking(false) }} />
   </>
   const value = draft.trim()
   const length = [...value].length
-  if (voice) return <Voice fixture={fixture} close={() => setVoice(false)} note={note?.text}
+  if (voice) return <Voice recipient={names[persona]} fixture={fixture} close={() => setVoice(false)} note={note?.text}
     send={async file => {
       try {
         const turn = await api.voice(persona, file, note?.id)
@@ -150,25 +172,49 @@ function Conversation({ api, persona, fixture }: Props) {
         return turn
       } catch (e) { throw new Error(explain(e)) }
     }} />
+  function saveFromChat(text: string) {
+    const open = () => {
+      edit({ key: 'memory', text })
+      navigate('Memory')
+    }
+    if (!drafts.memory || drafts.memory === text) return open()
+    Alert.alert('Replace your note draft?', 'This replaces the unsaved text in Memory.', [
+      { text: 'Cancel', style: 'cancel' }, { text: 'Replace draft', onPress: open },
+    ])
+  }
   return <View style={s.chat}>
-    <View style={s.between}>
+    {!typing && <View style={s.between}>
       <Link label={note ? 'Remove note' : '+ Add a note'} disabled={busy}
         onPress={() => note ? setNote(undefined) : setPicking(true)} />
       <Link label="Clear chat" danger disabled={busy || !history.length}
         onPress={() => confirm('Clear ' + names[persona] + ' chat?', 'Saved notes and the other chat will stay.',
           () => run(async () => { await api.clearChat(persona); setHistory([]) }))} />
-    </View>
+    </View>}
     {note && <Text numberOfLines={2} style={s.caption}>Next message only · {note.text}</Text>}
     <ScrollView ref={list} contentContainerStyle={s.thread} keyboardShouldPersistTaps="handled"
+      onLayout={() => list.current?.scrollToEnd({ animated: false })}
       onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}>
       {loaded && !history.length && <View style={s.card}>
         <Text style={s.heading}>{persona === 'coach' ? 'What are you working toward?' : 'How’s your day going?'}</Text>
         <Text style={s.body}>Write in English or Hinglish, or send a short voice note.</Text>
+        {!draft && (persona === 'coach'
+          ? ['Help me prepare for an interview', 'Mujhe career change karna hai']
+          : ['Let’s plan my day', 'Aaj ka din thoda mushkil tha']).map(prompt =>
+          <Pressable key={prompt} accessibilityRole="button" style={s.prompt} onPress={() => setDraft(prompt)}>
+            <Text style={[s.bold, { flex: 1 }]}>{prompt}</Text>
+            <Feather name="arrow-up-right" size={18} color={c.accent} />
+          </Pressable>)}
       </View>}
       {history.map(item => {
         const mine = item.role === 'user'
         return <View key={item.id} style={[s.bubble, mine ? s.mine : s.theirs]}>
-          <Text style={[s.caption, mine && s.light]}>{mine ? 'You' : names[persona]} · {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+          <View style={s.between}>
+            <Text style={[s.caption, mine && s.light]}>{mine ? 'You' : names[persona]} · {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Copy to note draft" disabled={busy}
+              hitSlop={10} onPress={() => saveFromChat(item.text)} style={{ padding: 4 }}>
+              <Feather name="bookmark" size={17} color={mine ? c.white : c.accent} />
+            </Pressable>
+          </View>
           <Text selectable style={[s.text, mine && s.light]}>{item.text}</Text>
         </View>
       })}
@@ -176,52 +222,156 @@ function Conversation({ api, persona, fixture }: Props) {
     </ScrollView>
     <Notice text={error} />
     {error && !busy ? <Link label="Reload chat" onPress={load} /> : null}
-    <Text style={s.caption}>{fixture ? 'Local sample replies · No live AI' : 'Sending shares text, recent chat and any selected note with the provider.'}</Text>
-    <TextInput style={s.input} placeholder="Write a message…" accessibilityLabel="Message"
-      placeholderTextColor={c.muted} value={draft} editable={!busy} multiline onChangeText={setDraft} />
-    <View style={s.between}>
-      <Link label="Voice note" disabled={busy || !loaded} onPress={() => setVoice(true)} />
-      <Text style={length > 2000 ? s.error : s.caption}>{length} / 2000</Text>
-      <Action label="Send" disabled={!loaded || busy || !length || length > 2000} onPress={() => run(async () => {
-        append(await api.chat(persona, value, note?.id))
-        setDraft('')
-      })} />
+    <Text style={s.small}>{fixture ? 'Demo · Sample replies only' : 'Sending shares text, recent chat and any selected note with the provider.'}</Text>
+    {length > 1800 && <Text style={length > 2000 ? s.error : s.caption}>{length} / 2000</Text>}
+    <View style={s.composer}>
+      <TextInput style={s.message} placeholder={'Message ' + names[persona]} accessibilityLabel="Message"
+        placeholderTextColor={c.muted} value={draft} editable={!busy} multiline onChangeText={setDraft} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Voice note" disabled={busy || !loaded}
+        style={s.control} onPress={() => setVoice(true)}>
+        <Feather name="mic" size={21} color={c.accent} />
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Send"
+        style={[s.control, { backgroundColor: !loaded || busy || !length || length > 2000 ? c.border : c.accent }]}
+        disabled={!loaded || busy || !length || length > 2000} onPress={() => run(async () => {
+          append(await api.chat(persona, value, note?.id))
+          edit({ key: persona, text: '', previous: draft })
+        })}>
+        <Feather name="arrow-up" size={23} color={!loaded || busy || !length || length > 2000 ? c.muted : c.white} />
+      </Pressable>
     </View>
   </View>
 }
 
-export function Workspace(props: Props) {
-  const { tab, choose, navigate, persona } = props
-  if (tab === 'Memory') return <NoteList api={props.api} />
-  if (tab === 'Chat') return <>
-    <View style={s.tabs}>{personas.map(p => <Pressable key={p} accessibilityRole="tab"
-      accessibilityState={{ selected: p === persona }} onPress={() => choose(p)}
-      style={[s.tab, p === persona && s.selected]}>
-      <Text style={[s.bold, p === persona && s.light]}>{names[p]}</Text>
-    </Pressable>)}</View>
-    <Conversation key={persona} {...props} />
-  </>
-  return <ScrollView contentContainerStyle={s.page}>
-    <Text style={s.eyebrow}>YOUR SPACE</Text>
-    <Text style={s.title}>Good to have you here.</Text>
-    <Text style={s.body}>Choose a conversation. Each has its own history.</Text>
-    {personas.map(p => <View key={p} style={[s.card, p === 'companion' && s.selected]}>
-      <Text style={[s.heading, p === 'companion' && s.light]}>{names[p]}</Text>
-      <Text style={[s.body, p === 'companion' && s.light]}>{p === 'coach' ? 'Talk through a career goal or your next step.' : 'Make a little room for your day.'}</Text>
-      <Action label={'Open ' + names[p]} secondary={p === 'companion'} onPress={() => { choose(p); navigate('Chat') }} />
-    </View>)}
-    <Action label="View saved notes" secondary onPress={() => navigate('Memory')} />
+function Home({ api, drafts, persona, choose, navigate, startVoice }: Props & { startVoice: () => void }) {
+  const [recent, setRecent] = useState<Partial<Record<Persona, Message>>>({})
+  const [notes, setNotes] = useState<Note[]>()
+  const [failed, setFailed] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const [revision, refresh] = useState(0)
+  useEffect(() => {
+    let current = true
+    setFailed(false)
+    const requests = personas.map(async p => {
+      const { items } = await api.messages(p)
+      if (current) setRecent(last => ({ ...last, [p]: items.at(-1) }))
+    })
+    requests.push(api.notes().then(({ items }) => { if (current) setNotes(items) }))
+    void Promise.allSettled(requests).then(results => {
+      if (!current) return
+      setFailed(results.some(r => r.status === 'rejected'))
+      setRefreshing(false)
+    })
+    return () => { current = false }
+  }, [api, revision])
+  const now = new Date()
+  const greeting = now.getHours() < 12 ? 'Good morning' : now.getHours() < 17 ? 'Good afternoon' : 'Good evening'
+  const latest = [...personas].sort((a,b) => (recent[b]?.createdAt ?? '').localeCompare(recent[a]?.createdAt ?? ''))
+  return <ScrollView contentContainerStyle={s.home}
+    refreshControl={<RefreshControl refreshing={refreshing} colors={[c.accent]}
+      onRefresh={() => { setRefreshing(true); refresh(r => r + 1) }} />}>
+    <View style={{ gap: 4 }}>
+      <Text style={s.caption}>{now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
+      <Text style={s.title}>{greeting}</Text>
+    </View>
+    <Pressable accessibilityRole="button" accessibilityLabel={'Voice note to ' + names[persona]}
+      onPress={startVoice} style={({ pressed }) => [s.voiceTile, pressed && { opacity: .85 }]}>
+      <View style={{ flex: 1, gap: 6 }}>
+        <Text style={s.voiceLabel}>Voice note</Text>
+        <Text style={{ color: '#C2CAEF', fontSize: 14 }}>{names[persona]} · 30 sec</Text>
+      </View>
+      <View style={s.wave} accessible={false}>
+        {[9,18,30,15,43,64,29,48,22,14,32,10].map((height,i) =>
+          <View key={i} style={{ height, width: 3, borderRadius: 3,
+            backgroundColor: ['#55E2D3','#62C7FB','#8787FF','#B59BFF'][Math.floor(i / 3)] }} />)}
+      </View>
+      <View style={s.mic}><Feather name="mic" size={23} color={c.ink} /></View>
+    </Pressable>
+    {failed && <Notice text="Couldn’t refresh everything. Pull down to try again." />}
+    <View style={s.section}>
+      <Text style={s.sectionTitle}>Conversations</Text>
+      <View style={s.panel}>
+        {latest.map((p, i) => {
+          const message = recent[p]
+          return <Pressable key={p} accessibilityRole="button" accessibilityLabel={'Open ' + names[p]}
+            onPress={() => { choose(p); navigate('Chat') }}
+            style={({ pressed }) => [s.entry, i > 0 && s.divider, pressed && { backgroundColor: c.accentSoft }]}>
+            {p === 'companion' ? <Image source={require('../../assets/companion.png')} style={s.avatar} /> :
+              <View style={[s.avatar, { backgroundColor: '#D9F4EF' }]}><Feather name="briefcase" size={21} color="#166356" /></View>}
+            <View style={s.details}>
+              <View style={s.between}>
+                <Text style={s.entryTitle}>{names[p]}</Text>
+                {message && <Text style={s.small}>{new Date(message.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}</Text>}
+              </View>
+              <Text numberOfLines={1} style={s.preview}>{drafts[p] ? 'Draft · ' + drafts[p] :
+                message?.text || (p === 'coach' ? 'Plan your next career move' : 'Talk about your day')}</Text>
+            </View>
+            <Feather name="chevron-right" size={17} color={c.muted} />
+          </Pressable>
+        })}
+      </View>
+    </View>
+    <View style={s.section}>
+      <Text style={s.sectionTitle}>Memory</Text>
+      <Pressable accessibilityRole="button" onPress={() => navigate('Memory')}
+        style={({ pressed }) => [s.panel, s.entry, pressed && { opacity: .7 }]}>
+        <View style={[s.avatar, { backgroundColor: '#FFF1D9' }]}><Feather name="bookmark" size={21} color="#915C16" /></View>
+        <View style={s.details}>
+          <Text style={s.entryTitle}>{drafts.memory ? 'Continue note' : notes?.length ? notes.length + (notes.length === 1 ? ' saved note' : ' saved notes') : 'Saved notes'}</Text>
+          <Text numberOfLines={1} style={s.preview}>{drafts.memory || notes?.[0]?.text || 'Keep details for later'}</Text>
+        </View>
+        <Feather name="chevron-right" size={17} color={c.muted} />
+      </Pressable>
+    </View>
   </ScrollView>
 }
 
+export function Workspace(props: Props) {
+  const openVoice = useRef(false)
+  useEffect(() => { openVoice.current = false }, [props.tab])
+  const { tab, choose, navigate, persona } = props
+  if (tab === 'Memory') return <NoteList api={props.api} drafts={props.drafts} edit={props.edit} />
+  if (tab === 'Chat') return <>
+    {!props.typing && <View style={s.tabs}>{personas.map(p => <Pressable key={p} accessibilityRole="tab"
+      accessibilityState={{ selected: p === persona }} onPress={() => choose(p)}
+      style={[s.tab, p === persona && s.selected]}>
+      <Text style={[s.bold, p === persona && s.light]}>{names[p]}</Text>
+    </Pressable>)}</View>}
+    <Conversation key={persona} {...props} initialVoice={openVoice.current} />
+  </>
+  return <Home {...props} startVoice={() => { openVoice.current = true; navigate('Chat') }} />
+}
+
 const s = StyleSheet.create({
+  search: { backgroundColor: '#E9ECF4', paddingHorizontal: 14, borderRadius: 14 },
+  composer: { padding: 5, paddingLeft: 15, backgroundColor: c.surface, flexDirection: 'row',
+    borderRadius: 26, borderWidth: 1, borderColor: c.border, alignItems: 'center' },
+  message: { flex: 1, fontSize: 15, minHeight: 46, maxHeight: 100, color: c.ink, paddingVertical: 10 },
+  control: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  home: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 26, gap: 20 },
+  section: { gap: 10 },
+  sectionTitle: { fontSize: 18, letterSpacing: -.4, fontWeight: '700', color: c.ink },
+  panel: { borderRadius: 20, overflow: 'hidden', backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
+  entry: { flexDirection: 'row', padding: 15, gap: 12, alignItems: 'center' },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border },
+  avatar: { width: 44, height: 44, borderRadius: 15, justifyContent: 'center', alignItems: 'center' },
+  details: { flex: 1, gap: 4 },
+  entryTitle: { fontSize: 16, color: c.ink, fontWeight: '600', letterSpacing: -.25 },
+  preview: { fontSize: 14, color: c.muted },
+  small: { fontSize: 11, color: c.muted },
+  voiceTile: { backgroundColor: c.ink, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 18, minHeight: 110 },
+  voiceLabel: { fontSize: 21, fontWeight: '700', color: c.white, letterSpacing: -.5 },
+  wave: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  mic: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#91F2E7', alignItems: 'center', justifyContent: 'center' },
+
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  prompt: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 13, minHeight: 48, backgroundColor: c.accentSoft, borderRadius: 14 },
   page: { padding: space.md, gap: 16, paddingBottom: 30 },
-  title: { fontSize: 34, fontWeight: '700', color: c.ink, letterSpacing: -1 },
+  title: { fontSize: 30, fontWeight: '700', color: c.ink, letterSpacing: -1 },
   heading: { fontSize: 23, fontWeight: '700', color: c.ink, letterSpacing: -.5 },
-  eyebrow: { color: c.accent, fontWeight: '700', fontSize: 12, letterSpacing: 2 },
   body: { fontSize: 16, lineHeight: 23, color: c.muted },
   caption: { fontSize: 13, color: c.muted, flexShrink: 1 },
-  card: { backgroundColor: c.surface, padding: 19, gap: 12, borderRadius: 22 },
+  card: { backgroundColor: c.surface, padding: 17, gap: 12, borderRadius: 20, borderColor: c.border, borderWidth: 1 },
   input: { color: c.ink, backgroundColor: c.surface, minHeight: 50, maxHeight: 100,
     borderWidth: 1, borderColor: c.border, padding: 12, borderRadius: 14, fontSize: 16 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' },

@@ -1,39 +1,157 @@
-﻿# Companion mobile · Week 1
+﻿# Companion Android pilot
 
-Use Node 24. Expo SDK 56 targets Android. All commands run from mobile/.
-Only account access is wired. Chat and Memory remain previews.
+Expo SDK 56, React Native 0.85, strict TypeScript. Android ID `com.scolex.companion`.
+The local development fixture is an in-memory demo. Use fictional details only.
+There is no live generation, speech recognition or external provider call in this demo.
 
-## Local development fixture
+## Start on Windows
 
-Use fictional credentials only. The fixture listens on loopback, keeps accounts
-and sessions in memory and discards them on shutdown. It has no provider or
-database connection. Port 3001 on local HTTP origins identifies fixture mode
-in the app. Reserve this port for the fixture.
+Use Node 24, Android SDK platform tools and a running Android emulator.
+From `companion/mobile` in PowerShell run
 
-1. Run `npm ci` and copy `.env.example` to `.env` if no local configuration exists.
-2. Run `node fixture/auth.mts` and leave it running.
-3. In another terminal run `npm start` and open in an SDK 56 compatible Android client.
-   The example uses the Android emulator host alias. For a USB device run
-   `adb reverse tcp:3001 tcp:3001` and set the origin to `http://127.0.0.1:3001`.
-4. Register, reopen the app with the fixture still running and check Profile.
-   Sign out. Try an incorrect password of valid length, then sign in again.
-   Cancel a deletion, then confirm with the correct password and check that
-   the deleted account can no longer sign in.
+```powershell
+npm.cmd ci
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+npm.cmd run fixture
+```
 
-For backend integration set EXPO_PUBLIC_API_BASE_URL to the API origin only
-and restart Expo. The adapter adds /v1. Use HTTPS outside local development.
-The app restores an unexpired SecureStore session for the same origin.
-There is no session lookup endpoint in v0.1, so server revocation or a fixture
-restart is detected on the next protected request. A protected 401 signs
-the user out, including when deletion fails password verification.
-A network error leaves the session in place until expiry or a successful
-retry initiated by the user.
+Leave that terminal open. In a second terminal in the same folder run
 
-## Verification
+```powershell
+adb reverse tcp:8081 tcp:8081
+node --dns-result-order=ipv4first node_modules/expo/bin/cli start --localhost --go --max-workers 1
+```
 
-- `npm run typecheck` checks the app, tests and fixture.
-- `npm test` runs adapter and session tests with synthetic data and a temporary
-  loopback fixture. Includes revoked-token replay and account isolation.
-- `npm run verify:android` exports the Android bundle with Hermes.
-  `npm run verify:android -- --no-bytecode` checks Android JavaScript bundling
-  alone when the native Hermes compiler is unavailable.
+Open `exp://127.0.0.1:8081` in an SDK 56 compatible Expo Go client.
+The emulator reaches the fixture at `http://10.0.2.2:3001`. On a USB phone
+run `adb reverse tcp:3001 tcp:3001`, use `http://127.0.0.1:3001` in .env
+and restart Metro. Reserve local HTTP port 3001 for the fixture banner.
+Port 8081 is for Metro. Only the phone and the local computer are needed.
+
+Stop both terminals with Ctrl+C. Stopping the fixture erases all demo data.
+Restarting the app while the fixture stays running preserves notes and chat.
+A valid SecureStore session is scoped to its origin. A fixture restart invalidates
+it on the next protected call. No refresh token or automatic write retries.
+After a timeout, check history before resending. A protected 401 signs you out,
+including a failed password recheck on account deletion.
+
+## ARM64 phone over USB
+
+Use the Companion debug app for SDK 56 when the installed Expo Go version
+does not match. Start the fixture once and keep it running during testing.
+Set EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:3001 in .env.local for USB.
+This file overrides .env. For the emulator switch it back to 10.0.2.2.
+Run the following in a second terminal.
+
+```powershell
+$env:NODE_OPTIONS='--dns-result-order=ipv4first'
+npm.cmd start -- --localhost --port 8083 --max-workers 2
+```
+
+With a single authorized USB phone attached, run in another terminal.
+Repeat the reverse commands whenever the cable reconnects. The phone APK
+expects Metro on device port 8082, forwarded here to laptop port 8083.
+
+```powershell
+adb -d reverse tcp:3001 tcp:3001
+adb -d reverse tcp:8082 tcp:8083
+adb -d reverse tcp:8083 tcp:8083
+adb -d shell am start -n com.scolex.companion/.MainActivity
+```
+
+For a new installation first run `scripts\build-emulator.cmd phone`
+and `adb -d install android/app/build/outputs/apk/debug/app-debug.apk`.
+Both builds use the same output path. The debug APK needs Metro for JS.
+
+## Device walkthrough
+
+Drafts stay in memory only while signed in. Switch tabs and personas to
+check separate drafts. Tap a suggested prompt to edit it before sending.
+Use the bookmark on a chat bubble to copy text into a note draft. Review
+and shorten it to 500 characters or less before tapping Save note.
+Play a recording before sending and use Android Back to test discard
+confirmation. Switching away from Chat clears a one-time attachment.
+The client also accepts the proposed 0.2 deletion response 403 WRONG_PASSWORD
+without signing out. The local 0.1 fixture still uses 401.
+
+1. Register with a fictional email and a 12–128 character password. Restart
+   the app and open Profile. Sign out, try a wrong password, then sign back in.
+2. Open Companion, send “Aaj kya karun?” and reopen Chat. Send `/outage`
+   and `/quota` to see error handling. `/timeout` takes about 20 seconds.
+   Verify the failed turns are absent. Only the latest 50 messages are shown.
+3. In Memory save “Keys in the top drawer”. Restart the app, search for
+   “KEYS”, open Career Coach, tap Add a note, then Use once. Ask “Where?”
+   Check that the next message has no attachment. Switch back to Companion
+   and check its separate history. Deleting notes leaves prior chat copies.
+   Clearing one chat leaves notes and the other chat unchanged.
+4. Tap Voice note. Deny microphone access and check text still works.
+   Allow it in Android Settings, record, stop and discard. Record again and
+   send. The recorder stops just before 30 seconds. The fixture checks the
+   MP4 header and size, returns a fixed sample transcript and an offline
+   spoken MP3 sample. Tap Play reply, then return to chat. Only text remains
+   in history. The microphone file uses temporary app cache and is removed
+   after sending or leaving the recorder. No background recording is enabled.
+5. To simulate voice failures, set `$env:FIXTURE_FAULT='quota'`, `'timeout'`
+   or `'outage'` before starting the fixture. Register a fresh fictional
+   account after each restart. Remove the variable to resume normal replies.
+6. Sign out and register another account. Check both histories and Memory are
+   empty. In Profile, cancel deletion once, then confirm with the correct
+   password. Verify login fails for that account and the first is unaffected.
+
+## Build and handover
+
+Run `npm.cmd run test:backend` from mobile for an isolated compatibility
+check. It requires the sibling companion-api checkout with its API dependencies
+installed, Docker running locally and postgres:16 cached. It starts a disposable
+PostgreSQL instance with an in-memory data directory, applies the sibling SQL
+migrations and runs the mobile adapter against Express on loopback. The
+providers are explicitly mocked. An ai/mock-down error during this check is
+the expected outage test. No .env file or existing database is used.
+
+Mobile requests have one 20-second deadline including body parsing. A timeout
+or invalid success response leaves a write unconfirmed. Reload before resending.
+The adapter checks response shapes and status codes before updating local state.
+
+- `npm.cmd run typecheck` checks app, fixture and tests.
+- `npm.cmd test` runs integration and unit tests on temporary loopback ports.
+- `npm.cmd run verify:js` exports Android JavaScript to dist.
+- `npm.cmd run verify:android` additionally requires an approved Hermes compiler.
+- `npm.cmd run build:debug` uses JDK 17, Android SDK, Gradle and NDK to build
+  and install on a connected development device. A debug build needs Metro.
+  For a clean test use a fresh emulator. Keep existing user data intact.
+  The debug APK path is android/app/build/outputs/apk/debug/app-debug.apk
+  after a successful build. An x86_64 build only runs on compatible emulators.
+
+### Windows emulator APK
+
+With the fixture running, start Metro in a second PowerShell window from
+the mobile folder. For the native debug app use these commands instead of
+the Expo Go commands above.
+
+```powershell
+$env:EXPO_NO_DOTENV='1'
+$env:EXPO_PUBLIC_API_BASE_URL='http://10.0.2.2:3001'
+node node_modules/expo/bin/cli start --localhost --max-workers 1
+```
+
+In another terminal, run the following with one x86_64 emulator attached.
+Skip the build command if you already have the debug APK and use its path
+in the install command. This build needs both Metro and the fixture.
+
+```powershell
+.\scripts\build-emulator.cmd
+adb reverse tcp:8081 tcp:8081
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n com.scolex.companion/.MainActivity
+```
+
+The script temporarily maps an unused R: drive to .expo/native to keep
+Windows CMake paths short. It generates android/ if missing. Keep R: free
+until Gradle exits. The APK is for local testing only.
+
+For a separately approved backend use EXPO_PUBLIC_API_BASE_URL with an HTTPS
+origin only. The adapter appends /v1. Never include keys in public variables.
+Before a real pilot, confirm v0.1, voice multipart field names, privacy terms,
+provider limits, retention and deletion rules. Recheck account isolation,
+session revocation, and database cascades on the actual backend. Obtain
+client acceptance on the target phone. The fixture cannot verify those items.

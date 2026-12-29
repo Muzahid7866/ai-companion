@@ -9,8 +9,12 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test src/services/*.test.mts",
+    "test:backend": "node --test scripts/check-backend.mjs",
     "build:web": "expo export --platform web",
-    "verify:android": "expo export --platform android"
+    "verify:android": "expo export --platform android",
+    "build:debug": "expo run:android",
+    "fixture": "node fixture/auth.mts",
+    "verify:js": "expo export --platform android --no-bytecode --max-workers 1"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",

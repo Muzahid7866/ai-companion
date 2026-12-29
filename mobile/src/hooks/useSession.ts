@@ -1,5 +1,6 @@
 ﻿import { useEffect, useMemo, useRef, useState } from 'react'
 import { AppState } from 'react-native'
+import { fetch as expoFetch } from 'expo/fetch'
 import * as SecureStore from 'expo-secure-store'
 import type { Session } from '../types/contract'
 import { ApiError, createApi } from '../services/api'
@@ -10,13 +11,13 @@ const origin = process.env.EXPO_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, '') 
 const local = /^http:\/\/(?:localhost|127\.0\.0\.1|10\.0\.2\.2)(?::\d+)?$/i.test(origin)
 const configured = local || /^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(origin)
 const sendOnce: typeof fetch = async (url, options) => {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 20000)
-  try {
-    return await fetch(url, { ...options, signal: controller.signal })
-  } finally {
-    clearTimeout(timer)
+  if (typeof url === 'string' && options?.body instanceof FormData) {
+    return expoFetch(url, {
+      method: options.method, headers: options.headers as Record<string, string>,
+      body: options.body, signal: options.signal ?? undefined,
+    })
   }
+  return fetch(url, options)
 }
 
 const service = createSession(origin, {
@@ -30,6 +31,12 @@ function message(error: unknown) {
   if (error instanceof ApiError) {
     switch (error.status) {
       case 401: return 'The email or password didn’t match.'
+      case 403: return error.code === 'WRONG_PASSWORD'
+        ? 'Incorrect password. Your account is unchanged. Check your password and try again.'
+        : 'This action isn’t available for your account.'
+      case 408: return 'Request timed out. Check your connection and account before trying again.'
+      case 502: return 'Unexpected server response. Check your account before trying again.'
+      case 500: return 'Server error. Check your account before trying again.'
       case 409: return 'This email is already registered. Try signing in.'
       case 429: return 'Too many attempts. Please wait before trying again.'
       case 400: return 'Check your details and try again.'

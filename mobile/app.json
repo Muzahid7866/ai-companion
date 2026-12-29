@@ -2,11 +2,16 @@
   "expo": {
     "name": "Companion",
     "slug": "companion-mobile",
+    "icon": "./assets/companion.png",
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "android": {
-      "package": "com.scolex.companion"
+      "package": "com.scolex.companion",
+      "adaptiveIcon": {
+        "backgroundColor": "#0D1329",
+        "foregroundImage": "./assets/companion.png"
+      }
     },
     "web": {
       "bundler": "metro"
