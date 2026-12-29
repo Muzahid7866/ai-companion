@@ -20,17 +20,22 @@ const answerSchema = z.object({
 export function createOpenAiProvider({ apiKey, model, fetch: send = fetch }: Options): AiProvider {
   return {
     name: 'openai',
-    async reply({ persona, history, text, note }, signal) {
+    async reply({ persona, history, text, note, goal, settings }, signal) {
+      const content = [
+        ...(note === undefined ? [] : [`Saved note I attached: "${note}"`]),
+        ...(goal === undefined ? [] : [`Goal I attached:\n${goal}`]),
+        text,
+      ].join('\n\n')
       const input = [
         ...history.map(message => ({ role: message.role, content: message.text })),
-        { role: 'user', content: note === undefined ? text : `Saved note I attached: "${note}"\n\n${text}` },
+        { role: 'user', content },
       ]
       const response = await requireOk('OpenAI', await send('https://api.openai.com/v1/responses', {
         method: 'POST',
         signal,
         headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model, instructions: personaPrompt(persona), input,
+          model, instructions: personaPrompt(persona, settings), input,
           store: false, // stored by default otherwise
           reasoning: { effort: 'low' },
           max_output_tokens: 2000, // includes reasoning

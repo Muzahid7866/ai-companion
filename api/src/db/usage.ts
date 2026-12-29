@@ -24,6 +24,19 @@ export async function takeUsage(
   return rows[0]?.day
 }
 
+/** Today's counts, and when the UTC day ends. */
+export async function findUsageToday(
+  db: Db, ownerId: string,
+): Promise<{ chatCalls: number; voiceSeconds: number; resetsAt: Date }> {
+  const { rows } = await db.query<{ chatCalls: number; voiceSeconds: number; resetsAt: Date }>(
+    `SELECT coalesce(max(chat_calls), 0) AS "chatCalls", coalesce(max(voice_seconds), 0) AS "voiceSeconds",
+       date_trunc('day', now(), 'UTC') + interval '24 hours' AS "resetsAt"
+     FROM usage_daily WHERE owner_id = $1 AND day = (now() AT TIME ZONE 'UTC')::date`,
+    [ownerId],
+  )
+  return rows[0]!
+}
+
 export async function refundUsage(db: Db, ownerId: string, day: string, voiceSeconds: number): Promise<void> {
   await db.query(
     `UPDATE usage_daily SET chat_calls = greatest(chat_calls - 1, 0), voice_seconds = greatest(voice_seconds - $3, 0)

@@ -5,10 +5,10 @@ import { ApiError } from '../lib/errors.ts'
 export type Profile = Details & { id: string; email: string; createdAt: string; role: 'customer' }
 export type ProfileService = ReturnType<typeof createProfileService>
 
-function toProfile(row: ProfileRow | undefined): Profile {
+export function toProfile(row: ProfileRow | undefined): Profile {
   // The account was deleted after the session check.
   if (!row) throw new ApiError('UNAUTHORIZED', 'Sign in again')
-  // Contract 0.3 has no other role, so nothing is stored.
+  // Contract 0.4 has no other role, so nothing is stored.
   return { ...row, createdAt: row.createdAt.toISOString(), role: 'customer' }
 }
 

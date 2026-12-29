@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express'
 import { z } from 'zod'
 import { currentSession } from '../middleware/auth.ts'
+import { pathId } from '../middleware/params.ts'
 import type { AuthService } from '../services/auth.ts'
 
 // Length counts characters rather than UTF-16 units, matching the mobile form.
@@ -16,7 +17,11 @@ export const credentialsSchema = z.object({
 
 export const passwordSchema = z.object({ password }).strict()
 
+export const passwordChangeSchema = z.object({ currentPassword: password, newPassword: password }).strict()
+  .refine(value => value.currentPassword !== value.newPassword)
+
 type Credentials = z.output<typeof credentialsSchema>
+type PasswordChange = z.output<typeof passwordChangeSchema>
 type PasswordOnly = z.output<typeof passwordSchema>
 
 export function createAuthController(auth: AuthService) {
@@ -35,11 +40,31 @@ export function createAuthController(auth: AuthService) {
     res.status(204).end()
   }
 
+  const sessions: RequestHandler = async (_req, res) => {
+    res.json({ items: await auth.sessions(currentSession(res)) })
+  }
+
+  const endSession: RequestHandler = async (req, res) => {
+    await auth.endSession(currentSession(res), pathId(req, 'Session'))
+    res.status(204).end()
+  }
+
+  const endOtherSessions: RequestHandler = async (_req, res) => {
+    await auth.endOtherSessions(currentSession(res))
+    res.status(204).end()
+  }
+
+  const changePassword: RequestHandler = async (req, res) => {
+    const { currentPassword, newPassword } = req.body as PasswordChange
+    await auth.changePassword(currentSession(res), currentPassword, newPassword)
+    res.status(204).end()
+  }
+
   const deleteAccount: RequestHandler = async (req, res) => {
     const { password } = req.body as PasswordOnly
     await auth.deleteAccount(currentSession(res), password)
     res.status(204).end()
   }
 
-  return { register, login, logout, deleteAccount }
+  return { register, login, logout, sessions, endSession, endOtherSessions, changePassword, deleteAccount }
 }

@@ -54,7 +54,7 @@ test('the limiter keeps a bounded number of keys', () => {
 })
 
 test('the AI provider is a labelled mock', async () => {
-  assert.match(await mockAiProvider.reply({ persona: 'coach', history: [], text: 'Hi' }, AbortSignal.timeout(1000)), /^\[Demo\]/)
+  assert.match(await mockAiProvider.reply({ persona: 'coach', history: [], text: 'Hi', settings: { replyLength: 'short', replyLanguage: 'auto', replyTone: 'balanced' } }, AbortSignal.timeout(1000)), /^\[Demo\]/)
 })
 
 test('the paid provider runs only when it is named, never because a key is set', () => {
