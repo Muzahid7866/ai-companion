@@ -11,9 +11,11 @@ import type { SpeechProvider } from './providers/speech/port.ts'
 import { authRoutes } from './routes/auth.ts'
 import { chatRoutes } from './routes/chat.ts'
 import { memoryRoutes } from './routes/memories.ts'
+import { profileRoutes } from './routes/profile.ts'
 import { createAuthService } from './services/auth.ts'
 import { createChatService } from './services/chat.ts'
 import { createMemoryService } from './services/memories.ts'
+import { createProfileService } from './services/profile.ts'
 
 type AppConfig = Pick<Env, 'SESSION_TTL_HOURS' | 'LOGIN_MAX_ATTEMPTS' | 'LOGIN_WINDOW_MINUTES'>
 
@@ -46,6 +48,7 @@ export function createApp(pool: Pool, config: AppConfig, deps: Dependencies = {}
     next()
   })
   app.use('/v1', authRoutes(auth, loginLimiter))
+  app.use('/v1', profileRoutes(auth, createProfileService(pool)))
   app.use('/v1', chatRoutes(auth, chat))
   app.use('/v1', memoryRoutes(auth, createMemoryService(pool)))
   app.use(notFound)

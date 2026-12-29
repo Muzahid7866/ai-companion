@@ -26,8 +26,9 @@ Read only the files for your task; there is no need to scan the whole project.
 Checks: `npm run typecheck` and `npm test` in `api/` and in `mobile/`; `npm run test:backend` in `mobile/` runs the app's client against the real API code.
 
 ## Decisions
-- **Contract:** `docs/api.md` is the source of truth. Muzahid chose this Phase 1 contract on 28 Dec over a larger MVP draft (OTP login, automatic memory, streaming, subscriptions), which is now Phase 2. Current version: **0.2**.
+- **Contract:** `docs/api.md` is the source of truth. Muzahid chose this Phase 1 contract on 28 Dec over a larger MVP draft (OTP login, automatic memory, streaming, subscriptions), which is now Phase 2. Current version: **0.3**.
 - **Contract 0.2 changes (merged in PR #1):** `DELETE /v1/me` with a wrong password returns `403 WRONG_PASSWORD` and the session stays valid. Unexpected server failures return `500 INTERNAL`. `503 PROVIDER_DOWN` is only for AI and speech providers.
+- **Contract 0.3 (29 Dec, approved by Muzahid):** `GET /v1/me` and `PUT /v1/me` for name, phone, city and language. The admin directory is held until the client approves it in writing.
 - **Ownership:** Codex owns `mobile/`. Claude owns `api/` and `db/`. `docs/` is shared; a contract change goes in its own PR with a version bump and matching changes on both sides. Muzahid reviews and merges.
 - **Stack:** Expo SDK 56 + TypeScript (mobile); Node 24 + Express 5 + TypeScript run directly by Node, zod, pg, argon2 (api); PostgreSQL 16 in Docker with numbered SQL migrations (db). No ORM.
 - **Security rules:** owner id only from the session; Argon2id passwords; store only SHA-256 token digests; mobile keeps the token in `expo-secure-store`; never log bodies, passwords, tokens, chat or voice; only `.env.example` files in Git.
@@ -55,11 +56,11 @@ Checks: `npm run typecheck` and `npm test` in `api/` and in `mobile/`; `npm run 
 
 ## Open items
 1. The client has not answered the 11 questions in `Client-Scope.txt`. Until they do, assume: adults only, local server + Android test build, email + password login, English + Hinglish, 30-second tap-to-record voice, user-saved notes shared by both personas, mock AI and speech providers until funded accounts exist.
-2. Contract questions not decided yet: should register carry an age confirmation field, and is a `GET /v1/me` profile endpoint needed?
+2. Contract question not decided yet: should register carry an age confirmation field?
 3. Migration `002` (timestamps, `usage_daily`, index names) is written and applied to the local `companion_dev`. Sarvam's training opt-out is not confirmed, so real speech stays off.
 4. `mobile/app.json` uses `com.scolex.companion`. If the app ships under the client's name, change it before the first Play Store upload; it can't change afterwards.
 5. `mobile/.env.example` points to the development fixture on port 3001. The real API runs on port 3000.
-6. The app has profile and admin-directory screens that the API does not support yet. The proposal is in `mobile/CLAUDE-BACKEND.md`. It needs contract 0.3, and `Client-Scope.txt` lists an admin dashboard as outside the estimate, so it waits for Muzahid and the client.
+6. The app has an admin-directory screen that the API does not support. It only opens for role `admin`, which the API never returns. The proposal is in `mobile/CLAUDE-BACKEND.md`. `Client-Scope.txt` lists an admin dashboard as outside the estimate, so it waits for the client's written approval.
 
 ## Working on Windows
 - In PowerShell, run `npm.cmd` instead of `npm` if scripts are blocked.
