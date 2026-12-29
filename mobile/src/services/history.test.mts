@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { dayLabel, matches, preview } from './history.ts'
+import { dayLabel, findNotes, matches, preview } from './history.ts'
 import type { Message } from '../types/contract'
 
 function item(text: string, time: Date): Message {
@@ -15,6 +15,15 @@ test('search preserves order, treats punctuation literally and normalizes Unicod
   assert.deepEqual(matches(rows, 'नमस्ते'), [rows[3]])
   assert.deepEqual(matches(rows, 'tomorrow'), [])
   assert.equal(matches(rows, '  '), rows)
+})
+
+test('note sorting works with search and never changes the original order', () => {
+  const notes = [item('Zulu keys', new Date(3)), item('Desk', new Date(2)), item('alpha keys', new Date(1))]
+  const texts = (items: { text: string }[]) => items.map(n => n.text)
+  assert.deepEqual(texts(findNotes(notes, '', 'Oldest first')), ['alpha keys', 'Desk', 'Zulu keys'])
+  assert.deepEqual(texts(findNotes(notes, 'KEYS', 'A–Z')), ['alpha keys', 'Zulu keys'])
+  assert.deepEqual(texts(findNotes(notes, '', 'Newest first')), ['Zulu keys', 'Desk', 'alpha keys'])
+  assert.deepEqual(findNotes(notes, 'missing', 'A–Z'), [])
 })
 
 test('Home hides both drafts and saved text while previews are disabled', () => {

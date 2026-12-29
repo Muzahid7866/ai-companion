@@ -5,6 +5,17 @@ export function matches<T extends Pick<Note, 'text'>>(items: T[], query: string)
   return key ? items.filter(item => item.text.normalize('NFC').toLowerCase().includes(key)) : items
 }
 
+export const noteOrders = ['Newest first', 'Oldest first', 'A–Z'] as const
+export type NoteOrder = typeof noteOrders[number]
+
+export function findNotes(notes: Note[], query: string, order: NoteOrder) {
+  const result = matches(notes, query)
+  // The API already returns newest first. Preserve its order for equal timestamps.
+  if (order === 'Oldest first') return [...result].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
+  if (order === 'A–Z') return [...result].sort((a, b) => a.text.localeCompare(b.text, undefined, { sensitivity: 'base' }))
+  return result
+}
+
 export function dayLabel(item: Message, previous?: Message, now = new Date()) {
   const date = new Date(item.createdAt)
   const day = date.toDateString()

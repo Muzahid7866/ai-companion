@@ -7,7 +7,7 @@ import type { Persona, Message, Note, Turn } from '../types/contract'
 import { Voice } from '../components/Voice'
 import { useBack } from '../hooks/useBack'
 import type { Drafts, Change } from '../services/drafts'
-import { dayLabel, matches, preview } from '../services/history'
+import { dayLabel, findNotes, matches, noteOrders, preview, type NoteOrder } from '../services/history'
 import Feather from '@expo/vector-icons/Feather'
 
 export type Tab = 'Home' | 'Chat' | 'Memory' | 'Profile'
@@ -84,6 +84,8 @@ type NoteActions = { select: (note: Note) => void; attach?: never } |
 
 function NoteList({ api, select, attach, drafts, edit }: Pick<Props, 'api' | 'drafts' | 'edit'> & NoteActions) {
   const [notes, setNotes] = useState<Note[]>([])
+  const [order, setOrder] = useState<NoteOrder>('Newest first')
+  const [refreshing, setRefreshing] = useState(false)
   const draft = drafts.memory
   const [query, setQuery] = useState('')
   const [loaded, setLoaded] = useState(false)
@@ -95,14 +97,19 @@ function NoteList({ api, select, attach, drafts, edit }: Pick<Props, 'api' | 'dr
   useEffect(() => { void load() }, [api])
   const value = draft.trim()
   const length = [...value].length
-  const filtered = matches(notes, query)
+  const filtered = React.useMemo(() => findNotes(notes, query, order), [notes, query, order])
   function pickRecipient(note: Note) {
     Alert.alert('Attach to which chat?', 'Review the note in chat before sending. It will be used for one message only.', [
       { text: 'Cancel', style: 'cancel' },
       ...personas.map(p => ({ text: names[p], onPress: () => attach?.(p, note) })),
     ])
   }
-  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
+  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}
+    refreshControl={<RefreshControl refreshing={refreshing} colors={[c.accent]} enabled={!busy}
+      onRefresh={() => {
+        setRefreshing(true)
+        void load().finally(() => setRefreshing(false))
+      }} />}>
     <Text style={s.title}>{select ? 'Share one note' : 'Saved notes'}</Text>
     <Text style={s.body}>{select ? 'This note goes with your next message only. Its text may appear in chat history.'
       : 'Only notes you attach are shared with a chat.'}</Text>
@@ -127,11 +134,19 @@ function NoteList({ api, select, attach, drafts, edit }: Pick<Props, 'api' | 'dr
         placeholder="Search saved notes" value={query} onChangeText={setQuery} />
       {query !== '' && <Link label="Clear" onPress={() => setQuery('')} />}
     </View>
-    {loaded && filtered.length > 0 && <Text style={s.caption} accessibilityLiveRegion="polite">
-      {filtered.length} {filtered.length === 1 ? 'note' : 'notes'}
-    </Text>}
+    {loaded && notes.length > 0 && <View style={s.between}>
+      <Text style={s.caption} accessibilityLiveRegion="polite">
+        {filtered.length} {filtered.length === 1 ? 'note' : 'notes'}
+      </Text>
+      {notes.length > 1 && <Pressable accessibilityRole="button" accessibilityLabel={'Sort notes, ' + order}
+        style={[s.row, { minHeight: 44 }]} onPress={() => Alert.alert('Sort notes', undefined,
+          noteOrders.map(option => ({ text: option, onPress: () => setOrder(option) })), { cancelable: true })}>
+        <Feather name="sliders" size={15} color={c.accent} />
+        <Text style={s.bold}>{order}</Text>
+      </Pressable>}
+    </View>}
     <Notice text={error} />
-    {busy && <ActivityIndicator color={c.accent} />}
+    {busy && !refreshing && <ActivityIndicator color={c.accent} />}
     {!!error && <Link label="Reload notes" onPress={load} disabled={busy} />}
     {loaded && !filtered.length && <Text style={s.body}>{query ? 'No matching notes.' : 'No notes saved yet.'}</Text>}
     {filtered.map(note => <View style={s.card} key={note.id}>
