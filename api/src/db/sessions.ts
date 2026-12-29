@@ -27,3 +27,7 @@ export async function deleteSession(db: Db, digest: Buffer): Promise<void> {
 export async function deleteExpiredSessions(db: Db, ownerId: string): Promise<void> {
   await db.query('DELETE FROM sessions WHERE owner_id = $1 AND expires_at <= now()', [ownerId])
 }
+
+export async function deleteAllExpiredSessions(db: Db): Promise<void> {
+  await db.query('DELETE FROM sessions WHERE expires_at <= now()')
+}

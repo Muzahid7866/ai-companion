@@ -1,5 +1,5 @@
 # AI Companion • draft 0.1 — handoff updated 28 Dec 2026
-Read Client-Scope.txt, docs/plan.md, docs/api.md and db/schema.sql first. Muzahid reports that the client authorized work to start on 28 Dec. Build the agreed frontend/backend foundation; detailed scope, payment, paid integrations and delivery dates still require written confirmation.
+Read docs/CONTEXT.md first (decisions, branches, status, open items), then Client-Scope.txt, docs/plan.md, docs/api.md and db/schema.sql. Muzahid reports that the client authorized work to start on 28 Dec. Build the agreed frontend/backend foundation; detailed scope, payment, paid integrations and delivery dates still require written confirmation.
 
 ## Shared task prompt
 Pick the current weekly feature from docs/plan.md. State the acceptance case and paths you own. Check git status and the approved contract version. Implement only your part, exercise success, failure and account isolation where applicable. Report changed paths, commands, results and open dependencies. Never mark a mock as a working integration.

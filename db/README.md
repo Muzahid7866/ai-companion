@@ -1,7 +1,8 @@
 # Database
 
 PostgreSQL 16 in Docker, listening on 127.0.0.1:5432 only. Claude.ai owns this folder.
-`schema.sql` is the shared draft contract and `migrations/001_init.sql` is an exact copy of it.
+`schema.sql` shows the current schema, after every migration. Update it with each new migration;
+only the files in `migrations/` are ever run.
 
 ## Setup
 

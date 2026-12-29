@@ -1,15 +1,38 @@
 import express, { type Express } from 'express'
 import type { Pool } from 'pg'
 import type { Env } from './config/env.ts'
+import type { UsageLimits } from './db/usage.ts'
 import { handleErrors, notFound } from './middleware/errors.ts'
 import { AttemptLimiter } from './middleware/rateLimit.ts'
+import { mockAiProvider } from './providers/ai/mock.ts'
+import type { AiProvider } from './providers/ai/port.ts'
+import { mockSpeechProvider } from './providers/speech/mock.ts'
+import type { SpeechProvider } from './providers/speech/port.ts'
 import { authRoutes } from './routes/auth.ts'
+import { chatRoutes } from './routes/chat.ts'
+import { memoryRoutes } from './routes/memories.ts'
 import { createAuthService } from './services/auth.ts'
+import { createChatService } from './services/chat.ts'
+import { createMemoryService } from './services/memories.ts'
 
 type AppConfig = Pick<Env, 'SESSION_TTL_HOURS' | 'LOGIN_MAX_ATTEMPTS' | 'LOGIN_WINDOW_MINUTES'>
 
-export function createApp(pool: Pool, config: AppConfig): Express {
+type Dependencies = {
+  ai?: AiProvider
+  speech?: SpeechProvider
+  /** For all provider work in one request. Defaults to 15 seconds. */
+  providerTimeoutMs?: number
+  /** Per user per UTC day. Defaults to 100 AI calls and 300 voice seconds. */
+  limits?: UsageLimits
+}
+
+export function createApp(pool: Pool, config: AppConfig, deps: Dependencies = {}): Express {
+  const { ai = mockAiProvider, speech = mockSpeechProvider, providerTimeoutMs, limits = { chatCalls: 100, voiceSeconds: 300 } } = deps
   const auth = createAuthService(pool, config.SESSION_TTL_HOURS)
+  const chat = createChatService(pool, {
+    ai, speech, limits,
+    ...(providerTimeoutMs === undefined ? {} : { timeoutMs: providerTimeoutMs }),
+  })
   const loginLimiter = new AttemptLimiter({
     maxAttempts: config.LOGIN_MAX_ATTEMPTS,
     windowMs: config.LOGIN_WINDOW_MINUTES * 60_000,
@@ -23,6 +46,8 @@ export function createApp(pool: Pool, config: AppConfig): Express {
     next()
   })
   app.use('/v1', authRoutes(auth, loginLimiter))
+  app.use('/v1', chatRoutes(auth, chat))
+  app.use('/v1', memoryRoutes(auth, createMemoryService(pool)))
   app.use(notFound)
   app.use(handleErrors)
   return app
