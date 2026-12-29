@@ -78,7 +78,10 @@ function confirm(title: string, body: string, action: () => void) {
     { text: 'Delete', style: 'destructive', onPress: action }])
 }
 
-function NoteList({ api, select, drafts, edit }: Pick<Props, 'api' | 'drafts' | 'edit'> & { select?: (note: Note) => void }) {
+type NoteActions = { select: (note: Note) => void; attach?: never } |
+  { select?: never; attach: (persona: Persona, note: Note) => void }
+
+function NoteList({ api, select, attach, drafts, edit }: Pick<Props, 'api' | 'drafts' | 'edit'> & NoteActions) {
   const [notes, setNotes] = useState<Note[]>([])
   const draft = drafts.memory
   const [query, setQuery] = useState('')
@@ -92,6 +95,12 @@ function NoteList({ api, select, drafts, edit }: Pick<Props, 'api' | 'drafts' | 
   const value = draft.trim()
   const length = [...value].length
   const filtered = matches(notes, query)
+  function pickRecipient(note: Note) {
+    Alert.alert('Attach to which chat?', 'Review the note in chat before sending. It will be used for one message only.', [
+      { text: 'Cancel', style: 'cancel' },
+      ...personas.map(p => ({ text: names[p], onPress: () => attach?.(p, note) })),
+    ])
+  }
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
     <Text style={s.title}>{select ? 'Share one note' : 'Saved notes'}</Text>
     <Text style={s.body}>{select ? 'This note goes with your next message only. Its text may appear in chat history.'
@@ -128,25 +137,29 @@ function NoteList({ api, select, drafts, edit }: Pick<Props, 'api' | 'drafts' | 
       <Text selectable style={s.text}>{note.text}</Text>
       <View style={s.between}>
         <Text style={s.caption}>{new Date(note.createdAt).toLocaleDateString()}</Text>
-        {select ? <Link label="Use once" onPress={() => select(note)} /> :
+        {select ? <Link label="Use once" onPress={() => select(note)} /> : <>
+          <Link label="Attach" disabled={busy} onPress={() => pickRecipient(note)} />
           <Link label="Delete" disabled={busy} danger onPress={() => confirm('Delete this note?',
             'Existing copies in chat will remain.', () => run(async () => {
               await api.deleteNote(note.id)
               setNotes(notes.filter(n => n.id !== note.id))
-            }))} />}
+            }))} />
+        </>}
       </View>
     </View>)}
   </ScrollView>
 }
 
-function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, initialVoice }: Props & { initialVoice: boolean }) {
+type ChatStart = { voice?: boolean; note?: Note }
+
+function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, start }: Props & { start: ChatStart }) {
   const [history, setHistory] = useState<Message[]>([])
   const [loaded, setLoaded] = useState(false)
   const draft = drafts[persona]
   const setDraft = (text: string) => edit({ key: persona, text })
-  const [note, setNote] = useState<Note>()
+  const [note, setNote] = useState(start.note)
   const [picking, setPicking] = useState(false)
-  const [voice, setVoice] = useState(initialVoice)
+  const [voice, setVoice] = useState(!!start.voice)
   const [search, setSearch] = useState<string | null>(null)
   const searching = search !== null
   const visible = matches(history, search ?? '')
@@ -216,7 +229,14 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, i
         onPress={() => confirm('Clear ' + names[persona] + ' chat?', 'Saved notes and the other chat will stay.',
           () => run(async () => { await api.clearChat(persona); setHistory([]) }))} />
     </View>}
-    {note && <Text numberOfLines={2} style={s.caption}>Next message only · {note.text}</Text>}
+    {note && <Pressable accessibilityRole="button" accessibilityLabel="Review attached note"
+      onPress={() => Alert.alert('Next message to ' + names[persona], note.text, [
+        { text: 'Keep', style: 'cancel' },
+        { text: 'Remove', onPress: () => setNote(undefined) },
+      ])} disabled={busy} style={[s.row, { minHeight: 44 }]}>
+      <Feather name="paperclip" size={16} color={c.accent} />
+      <Text numberOfLines={2} style={s.caption}>Next message only · {note.text}</Text>
+    </Pressable>}
     <ScrollView ref={list} contentContainerStyle={s.thread} keyboardShouldPersistTaps="handled"
       onLayout={positionThread} onContentSizeChange={positionThread}>
       {searching && !visible.length && <Text style={s.body}>
@@ -361,19 +381,21 @@ function Home({ api, drafts, persona, choose, navigate, startVoice }: Props & { 
 }
 
 export function Workspace(props: Props) {
-  const openVoice = useRef(false)
-  useEffect(() => { openVoice.current = false }, [props.tab])
+  const [start, setStart] = useState<ChatStart>({})
+  // The keyed conversation takes ownership at mount. Never carry a note to another chat.
+  useEffect(() => { if (props.tab === 'Chat') setStart({}) }, [props.tab])
   const { tab, choose, navigate, persona } = props
-  if (tab === 'Memory') return <NoteList api={props.api} drafts={props.drafts} edit={props.edit} />
+  if (tab === 'Memory') return <NoteList api={props.api} drafts={props.drafts} edit={props.edit}
+    attach={(recipient, note) => { setStart({ note }); choose(recipient); navigate('Chat') }} />
   if (tab === 'Chat') return <>
     {!props.typing && <View style={s.tabs}>{personas.map(p => <Pressable key={p} accessibilityRole="tab"
       accessibilityState={{ selected: p === persona }} onPress={() => choose(p)}
       style={[s.tab, p === persona && s.selected]}>
       <Text style={[s.bold, p === persona && s.light]}>{names[p]}</Text>
     </Pressable>)}</View>}
-    <Conversation key={persona} {...props} initialVoice={openVoice.current} />
+    <Conversation key={persona} {...props} start={start} />
   </>
-  return <Home {...props} startVoice={() => { openVoice.current = true; navigate('Chat') }} />
+  return <Home {...props} startVoice={() => { setStart({ voice: true }); navigate('Chat') }} />
 }
 
 const s = StyleSheet.create({
