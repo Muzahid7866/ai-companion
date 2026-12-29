@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, Image, RefreshControl, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Alert, Image, Keyboard, RefreshControl, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native'
 import { colors as c, space } from '../theme/tokens'
 import { Action } from '../components/Action'
 import { ApiError, type createApi } from '../services/api'
@@ -155,6 +155,8 @@ type ChatStart = { voice?: boolean; note?: Note }
 
 function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, start }: Props & { start: ChatStart }) {
   const [history, setHistory] = useState<Message[]>([])
+  const [outgoing, setOutgoing] = useState('')
+  const [refreshing, setRefreshing] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const draft = drafts[persona]
   const setDraft = (text: string) => edit({ key: persona, text })
@@ -167,16 +169,39 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
   useBack(searching, () => setSearch(null))
   useBack(picking, () => setPicking(false))
   const list = useRef<ScrollView>(null)
+  const followLatest = useRef(true)
+  const [away, setAway] = useState(false)
+  function jumpToLatest() {
+    followLatest.current = true
+    setAway(false)
+    list.current?.scrollToEnd({ animated: true })
+  }
   function positionThread() {
     if (searching) list.current?.scrollTo({ y: 0, animated: false })
-    else list.current?.scrollToEnd({ animated: false })
+    else if (followLatest.current) list.current?.scrollToEnd({ animated: false })
   }
-  useEffect(positionThread, [search])
+  useEffect(() => {
+    followLatest.current = true
+    setAway(false)
+    positionThread()
+  }, [search])
   const { busy, error, run } = useTask()
   const load = () => run(async () => {
     setHistory((await api.messages(persona)).items)
     setLoaded(true)
   })
+  async function refresh() {
+    if (busy) return
+    setRefreshing(true)
+    try { await load() } finally { setRefreshing(false) }
+  }
+  function shareMessage(message: string) {
+    Alert.alert('Share this message?', 'The selected text may contain personal details. Choose a destination on the next screen.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Continue', onPress: () => void Share.share({ message }).catch(() =>
+        Alert.alert('Couldn’t open sharing', 'Long press the text to copy it instead.')) },
+    ])
+  }
   useEffect(() => { void load() }, [api, persona])
   function append(turn: Turn) {
     setHistory(items => [...items, turn.user, turn.assistant].slice(-50))
@@ -239,6 +264,13 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
       <Text numberOfLines={2} style={s.caption}>Next message only · {note.text}</Text>
     </Pressable>}
     <ScrollView ref={list} contentContainerStyle={s.thread} keyboardShouldPersistTaps="handled"
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} enabled={!busy && !searching} colors={[c.accent]} />}
+      onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
+        if (searching) return
+        const nearEnd = contentSize.height - contentOffset.y - layoutMeasurement.height < 80
+        followLatest.current = nearEnd
+        setAway(!nearEnd)
+      }} scrollEventThrottle={100}
       onLayout={positionThread} onContentSizeChange={positionThread}>
       {searching && !visible.length && <Text style={s.body}>
         {history.length ? 'No matching messages.' : 'No messages in this chat yet.'}
@@ -262,17 +294,36 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
           <View style={[s.bubble, mine ? s.mine : s.theirs]}>
           <View style={s.between}>
             <Text style={[s.caption, mine && s.light]}>{mine ? 'You' : names[persona]} · {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Copy to note draft" disabled={busy}
-              hitSlop={10} onPress={() => saveFromChat(item.text)} style={{ padding: 4 }}>
-              <Feather name="bookmark" size={17} color={mine ? c.white : c.accent} />
-            </Pressable>
+            <View style={{ flexDirection: 'row' }}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Share message"
+                hitSlop={4} onPress={() => shareMessage(item.text)} style={s.messageAction}>
+                <Feather name="share-2" size={16} color={mine ? c.white : c.accent} />
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Copy to note draft" disabled={busy}
+                hitSlop={4} onPress={() => saveFromChat(item.text)} style={s.messageAction}>
+                <Feather name="bookmark" size={17} color={mine ? c.white : c.accent} />
+              </Pressable>
+            </View>
           </View>
           <Text selectable style={[s.text, mine && s.light]}>{item.text}</Text>
         </View>
         </React.Fragment>
       })}
-      {busy && <ActivityIndicator color={c.accent} />}
+      {outgoing ? <>
+        <View style={[s.bubble, s.mine]}>
+          <Text style={[s.caption, s.light]}>You · Sending…</Text>
+          <Text style={[s.text, s.light]}>{outgoing}</Text>
+        </View>
+        <View style={s.row}>
+          <ActivityIndicator color={c.accent} />
+          <Text accessibilityLiveRegion="polite" style={s.caption}>Waiting for {names[persona]}…</Text>
+        </View>
+      </> : busy && !refreshing && <ActivityIndicator color={c.accent} />}
     </ScrollView>
+    {away && !searching && <Pressable accessibilityRole="button" onPress={jumpToLatest} style={s.latest}>
+      <Feather name="arrow-down" color={c.accent} size={16} />
+      <Text style={s.bold}>Latest messages</Text>
+    </Pressable>}
     <Notice text={error} />
     {error && !busy ? <Link label="Reload chat" onPress={load} /> : null}
     {!searching && <>
@@ -280,7 +331,7 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
     {length > 1800 && <Text style={length > 2000 ? s.error : s.caption}>{length} / 2000</Text>}
     <View style={s.composer}>
       <TextInput style={s.message} placeholder={'Message ' + names[persona]} accessibilityLabel="Message"
-        placeholderTextColor={c.muted} value={draft} editable={!busy} multiline onChangeText={setDraft} />
+        placeholderTextColor={c.muted} value={outgoing ? '' : draft} editable={!busy} multiline onChangeText={setDraft} />
       <Pressable accessibilityRole="button" accessibilityLabel="Voice note" disabled={busy || !loaded}
         style={s.control} onPress={() => setVoice(true)}>
         <Feather name="mic" size={21} color={c.accent} />
@@ -288,8 +339,16 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
       <Pressable accessibilityRole="button" accessibilityLabel="Send"
         style={[s.control, { backgroundColor: !loaded || busy || !length || length > 2000 ? c.border : c.accent }]}
         disabled={!loaded || busy || !length || length > 2000} onPress={() => run(async () => {
-          append(await api.chat(persona, value, note?.id))
-          edit({ key: persona, text: '', previous: draft })
+          Keyboard.dismiss()
+          followLatest.current = true
+          setOutgoing(value)
+          try {
+            append(await api.chat(persona, value, note?.id))
+            edit({ key: persona, text: '', previous: draft })
+          } catch (e) {
+            if (e instanceof ApiError && e.status === 404) setNote(undefined)
+            throw e
+          } finally { setOutgoing('') }
         })}>
         <Feather name="arrow-up" size={23} color={!loaded || busy || !length || length > 2000 ? c.muted : c.white} />
       </Pressable>
@@ -400,6 +459,9 @@ export function Workspace(props: Props) {
 }
 
 const s = StyleSheet.create({
+  messageAction: { width: 38, height: 36, alignItems: 'center', justifyContent: 'center' },
+  latest: { alignSelf: 'center', flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: c.accentSoft,
+    borderRadius: 22, paddingHorizontal: 14, minHeight: 44 },
   search: { backgroundColor: '#E9ECF4', paddingHorizontal: 14, borderRadius: 14 },
   composer: { padding: 5, paddingLeft: 15, backgroundColor: c.surface, flexDirection: 'row',
     borderRadius: 26, borderWidth: 1, borderColor: c.border, alignItems: 'center' },
