@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { requireOk } from '../http.ts'
 import type { AiProvider } from './port.ts'
 import { personaPrompt } from './prompts.ts'
 
@@ -24,7 +25,7 @@ export function createOpenAiProvider({ apiKey, model, fetch: send = fetch }: Opt
         ...history.map(message => ({ role: message.role, content: message.text })),
         { role: 'user', content: note === undefined ? text : `Saved note I attached: "${note}"\n\n${text}` },
       ]
-      const response = await send('https://api.openai.com/v1/responses', {
+      const response = await requireOk('OpenAI', await send('https://api.openai.com/v1/responses', {
         method: 'POST',
         signal,
         headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
@@ -34,11 +35,7 @@ export function createOpenAiProvider({ apiKey, model, fetch: send = fetch }: Opt
           reasoning: { effort: 'low' },
           max_output_tokens: 2000, // includes reasoning
         }),
-      })
-      if (!response.ok) {
-        await response.body?.cancel()
-        throw Object.assign(new Error('OpenAI request failed'), { code: `HTTP_${response.status}` })
-      }
+      }))
       const { output } = answerSchema.parse(await response.json())
       return output.filter(item => item.type === 'message').flatMap(item => item.content ?? [])
         .map(part => part.text ?? part.refusal ?? '').join('').trim()

@@ -19,7 +19,7 @@ const env = readEnv()
 const pool = createPool(env.DATABASE_URL)
 const server = createApp(pool, env, {
   ai: selectAiProvider(env),
-  speech: selectSpeechProvider(env.SPEECH_PROVIDER),
+  speech: selectSpeechProvider(env),
   limits: { chatCalls: env.DAILY_CHAT_LIMIT_PER_USER, voiceSeconds: env.DAILY_VOICE_SECONDS_PER_USER },
 }).listen(env.PORT, env.HOST, error => {
   if (error) {

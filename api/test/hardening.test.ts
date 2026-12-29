@@ -7,7 +7,7 @@ import { createApp } from '../src/app.ts'
 import { CRISIS_REPLY, isCrisis } from '../src/lib/crisis.ts'
 import { mockDownAiProvider } from '../src/providers/ai/mock.ts'
 import type { AiProvider } from '../src/providers/ai/port.ts'
-import { selectSpeechProvider } from '../src/providers/speech/index.ts'
+import { mockDownSpeechProvider } from '../src/providers/speech/mock.ts'
 import type { SpeechProvider } from '../src/providers/speech/port.ts'
 import { openTestDatabase } from './database.ts'
 
@@ -139,7 +139,7 @@ test('one deadline covers all provider work, and the provider is told to stop', 
 test('mock-down shows an outage in chat and voice', async t => {
   t.mock.method(console, 'error', () => {})
   const aiDown = createApp(pool, config, { ai: mockDownAiProvider })
-  const speechDown = createApp(pool, config, { speech: selectSpeechProvider('mock-down') })
+  const speechDown = createApp(pool, config, { speech: mockDownSpeechProvider })
   const me = await person()
   assertError(await chat(aiDown, me, 'Hi'), 503, 'PROVIDER_DOWN')
   assertError(await voice(aiDown, me), 503, 'PROVIDER_DOWN')

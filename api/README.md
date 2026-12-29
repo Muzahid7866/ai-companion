@@ -28,7 +28,7 @@ Test files run one at a time because each one resets that database.
 
 | Working | Not finished |
 |---|---|
-| `POST /v1/register`, `POST /v1/login`, `DELETE /v1/session`, `DELETE /v1/me` | Real speech provider: none is chosen |
+| `POST /v1/register`, `POST /v1/login`, `DELETE /v1/session`, `DELETE /v1/me` | Real speech (Sarvam): built but never run against the live service |
 | `POST /v1/chat`, `GET /v1/messages`, `DELETE /v1/messages` (mock AI by default) | Real AI: built but never run against the live service |
 | `POST /v1/memories`, `GET /v1/memories?q=`, `DELETE /v1/memories/{id}` | Persona wording: provisional (client question 5) |
 | `POST /v1/voice` (mock speech only) | |
@@ -36,13 +36,17 @@ Test files run one at a time because each one resets that database.
 - By default nothing is paid. Chat replies are fixed `[Demo]` lines; voice notes get a fixed
   `[Demo transcript]` and one sample MP3.
 - `AI_PROVIDER` is `mock`, `mock-down` (fails every call, to show an outage) or `openai`.
-  `SPEECH_PROVIDER` is `mock` or `mock-down`. Restart the server to switch.
+  `SPEECH_PROVIDER` is `mock`, `mock-down` or `sarvam`. Restart the server to switch.
 - **`AI_PROVIDER=openai` is paid** and needs `OPENAI_API_KEY` in `.env`. Its tests use a fake server
   only, so try it with synthetic messages first. It sends `store: false`. Nothing switches to it
   automatically, and setting a key alone does not turn it on. The mobile app must show its
   "sent to an outside AI service" notice before real users.
-- Speech: OpenAI's MP3 endpoint (`/v1/audio/speech`) shuts down on 6 January 2027, so the planned
-  OpenAI speech adapter was not built. Choose a provider that handles Hindi and Hinglish.
+- **`SPEECH_PROVIDER=sarvam` is paid** and needs `SARVAM_API_KEY`. It was chosen for Hindi and Hinglish
+  because OpenAI's MP3 endpoint (`/v1/audio/speech`) shuts down on 6 January 2027. Tested only with a
+  fake server. Transcripts come back in Latin letters. Only the first 2,500 characters of a reply are
+  spoken; the full text is still shown.
+- **Privacy:** by default Sarvam may use submitted content to train its models and keeps it for
+  30 days (policy of 29 July 2026). Opt out in the Sarvam account before sending any real recording.
 - Persona instructions are in `src/providers/ai/prompts.ts`.
 - `mock.mjs` is the old chat fixture. It also uses port 3000, so do not run both at once.
 
