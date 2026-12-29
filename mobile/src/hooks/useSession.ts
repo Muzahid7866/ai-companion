@@ -46,7 +46,7 @@ function message(error: unknown) {
 }
 
 export function useSession() {
-  const [session, setSession] = useState<Session | null>(null)
+  const [session, setSession] = useState<(Session & { email?: string }) | null>(null)
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
@@ -135,6 +135,7 @@ export function useSession() {
   return {
     api, configured, ready, fixture: local && origin.endsWith(':3001'), blocked, busy, error,
     expiresAt: session?.expiresAt,
+    email: typeof session?.email === 'string' ? session.email : undefined,
     resetError: () => setError(''),
     resetStorage: () => run(clearLocal),
     authenticate: (mode: Mode, email: string, password: string) =>

@@ -1,4 +1,5 @@
 import type { Persona, Session, Message, Turn, Note, Items } from '../types/contract'
+import { cleanDetails, isDirectory, isProfile, type Details } from './profile.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -45,7 +46,7 @@ export function createApi(base: string, token: () => string | undefined, transpo
     throw new Error('Use HTTPS or a local development origin without /v1.')
   }
 
-  async function request<T>(route: string, method: 'GET' | 'POST' | 'DELETE', status: number, check: Check<T>, data?: unknown): Promise<T> {
+  async function request<T>(route: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', status: number, check: Check<T>, data?: unknown): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json' }
     const auth = token()
     if (auth) headers.Authorization = 'Bearer ' + auth
@@ -83,15 +84,16 @@ export function createApi(base: string, token: () => string | undefined, transpo
 
   // Each signed-in client outlives its screens. Reopening a tab must not read
   // stale history or submit the same draft while the first write is pending.
-  const pending = new Map<Persona | 'notes', Promise<void>>()
-  async function write<T>(key: Persona | 'notes', perform: () => Promise<T>) {
+  type Channel = Persona | 'notes' | 'profile'
+  const pending = new Map<Channel, Promise<void>>()
+  async function write<T>(key: Channel, perform: () => Promise<T>) {
     if (pending.has(key)) throw new ApiError(409, 'WRITE_PENDING', 'Request already in progress')
     const result = perform()
     pending.set(key, result.then(() => {}, () => {}))
     try { return await result }
     finally { pending.delete(key) }
   }
-  async function read<T>(key: Persona | 'notes', perform: () => Promise<T>) {
+  async function read<T>(key: Channel, perform: () => Promise<T>) {
     const previous = pending.get(key)
     if (previous) await previous
     return perform()
@@ -101,6 +103,11 @@ export function createApi(base: string, token: () => string | undefined, transpo
     register: (email: string, password: string) => request('/register', 'POST', 201, session, { email, password }),
     login: (email: string, password: string) => request('/login', 'POST', 200, session, { email, password }),
     logout: () => request('/session', 'DELETE', 204, empty),
+    profile: () => read('profile', () => request('/me', 'GET', 200, isProfile)),
+    saveProfile: (details: Details) =>
+      write('profile', () => request('/me', 'PUT', 200, isProfile, cleanDetails(details))),
+    customers: (query = '', offset = 0) => request('/admin/customers?offset=' + offset +
+      (query.trim() ? '&q=' + encodeURIComponent(query.trim()) : ''), 'GET', 200, isDirectory),
     removeAccount: (password: string) => request('/me', 'DELETE', 204, empty, { password }),
     messages: (persona: Persona) => read(persona, () => request('/messages?persona=' + persona, 'GET', 200, list(message))),
     clearChat: (persona: Persona) => write(persona, () => request('/messages?persona=' + persona, 'DELETE', 204, empty)),

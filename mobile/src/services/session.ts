@@ -24,7 +24,7 @@ export function createSession(origin: string, vault: Vault, transport: typeof fe
     try { await vault.clear() } catch { throw new StorageError() }
   }
 
-  async function restore(): Promise<Session | null> {
+  async function restore(): Promise<(Session & { email?: string }) | null> {
     let raw
     try { raw = await vault.read() } catch { throw new StorageError() }
     if (raw === null) return null
@@ -41,7 +41,7 @@ export function createSession(origin: string, vault: Vault, transport: typeof fe
     const api = createApi(origin, () => undefined, transport)
     const result = await api[mode](email.trim().toLowerCase(), password)
     if (!valid(result)) throw new Error('Invalid session')
-    const session = { token: result.token, expiresAt: result.expiresAt }
+    const session = { token: result.token, expiresAt: result.expiresAt, email: email.trim().toLowerCase() }
     try { await vault.save(JSON.stringify({ origin, session })) }
     catch { throw new StorageError() }
     return session

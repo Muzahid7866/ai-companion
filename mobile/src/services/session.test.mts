@@ -118,7 +118,7 @@ test('no automatic write retry, failed network preserves session, empty protecte
   await client.authenticate('login', email, password)
   await assert.rejects(client.end(session, password), /offline/)
   assert.equal(calls, 2)
-  assert.deepEqual(await client.restore(), session)
+  assert.deepEqual(await client.restore(), { ...session, email })
   await assert.rejects(client.end(session, password), status(401))
   assert.equal(await client.restore(), null)
   assert.equal(calls, 3)
