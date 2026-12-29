@@ -5,6 +5,7 @@ import { Keyboard, Image } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { useBack } from './src/hooks/useBack'
 import { usePreviews } from './src/hooks/usePreviews'
+import { useConsent } from './src/hooks/useConsent'
 import { emptyDrafts, updateDraft } from './src/services/drafts'
 import type { Persona } from './src/types/contract'
 import { Workspace, type Tab } from './src/screens/Workspace'
@@ -22,6 +23,7 @@ function SignedIn({ account, typing }: { account: Account; typing: boolean }) {
   const [persona, choose] = useState<Persona>('companion')
   const [drafts, edit] = React.useReducer(updateDraft, emptyDrafts)
   const previews = usePreviews()
+  const agree = useConsent(account.email, account.fixture)
   useBack(tab !== 'Home', () => {
     if (!account.busy) { account.resetError(); setTab('Home') }
   })
@@ -29,7 +31,7 @@ function SignedIn({ account, typing }: { account: Account; typing: boolean }) {
     <View style={s.content}>
       {tab === 'Profile' ? <Profile account={account} previews={previews} /> :
         <Workspace tab={tab} navigate={setTab} persona={persona} choose={choose} api={account.api!}
-          drafts={drafts} edit={edit} typing={typing} fixture={account.fixture} showPreviews={previews.enabled} />}
+          drafts={drafts} edit={edit} typing={typing} fixture={account.fixture} showPreviews={previews.enabled} agree={agree} />}
     </View>
     {!typing && <View style={s.nav}>{tabs.map(t => <Pressable accessibilityRole="tab" accessibilityLabel={t}
       accessibilityState={{ selected: t === tab, disabled: account.busy }}
@@ -43,10 +45,12 @@ function SignedIn({ account, typing }: { account: Account; typing: boolean }) {
 
 export default function App() {
   const account = useSession()
-  const [typing, setTyping] = useState(Keyboard.isVisible())
+  // Edge-to-edge Android doesn't resize the window, so the app makes room for the keyboard itself.
+  const [keyboard, setKeyboard] = useState(Keyboard.metrics()?.height ?? 0)
+  const typing = keyboard > 0
   React.useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', () => setTyping(true))
-    const hide = Keyboard.addListener('keyboardDidHide', () => setTyping(false))
+    const show = Keyboard.addListener('keyboardDidShow', event => setKeyboard(event.endCoordinates.height))
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0))
     return () => { show.remove(); hide.remove() }
   }, [])
   const { width } = useWindowDimensions()
@@ -54,7 +58,7 @@ export default function App() {
   const signedOut = account.configured && !account.blocked && !account.expiresAt
   return <SafeAreaProvider><SafeAreaView edges={signedOut ? ['top', 'left', 'right'] : undefined}
     style={[s.safe, signedOut && { backgroundColor: colors.navy }]}><StatusBar barStyle={signedOut ? 'light-content' : 'dark-content'} />
-    <View style={[s.container, width > 560 && { maxWidth: 480, alignSelf: 'center', width: '100%' }]}>
+    <View style={[s.container, { paddingBottom: keyboard }, width > 560 && { maxWidth: 480, alignSelf: 'center', width: '100%' }]}>
       {!signedOut && <View style={[s.header, typing && { display: 'none' }]}>
         <Image source={require('./assets/companion.png')} style={s.mark} />
         <Text style={s.brand}>Companion</Text>

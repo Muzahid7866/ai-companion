@@ -16,6 +16,8 @@ type Props = {
   fixture: boolean
   note?: string
   close: () => void
+  /** The AI notice. False means keep the clip and send nothing. */
+  agree: () => Promise<boolean>
   send: (file: { bytes: () => Promise<Uint8Array>; name: string; type: 'audio/mp4' }) => Promise<Reply>
 }
 const options = { ...RecordingPresets.HIGH_QUALITY, directory: 'cache' as const, maxFileSize: 5242880 }
@@ -65,7 +67,7 @@ function Playback({ source, label }: { source: string; label: string }) {
   </>
 }
 
-export function Voice({ send, fixture, note, close, recipient }: Props) {
+export function Voice({ send, agree, fixture, note, close, recipient }: Props) {
   const [phase, setPhase] = useState<'idle' | 'starting' | 'recording' | 'ready' | 'sending'>('idle')
   const [error, setError] = useState('')
   const [seconds, setSeconds] = useState(0)
@@ -171,6 +173,10 @@ export function Voice({ send, fixture, note, close, recipient }: Props) {
   async function upload() {
     if (!clip.current || locked.current) return
     locked.current = true
+    if (!await agree() || !alive.current || !clip.current) {
+      locked.current = false
+      return
+    }
     setPhase('sending')
     setError('')
     try {

@@ -4,6 +4,7 @@ import { fetch as expoFetch } from 'expo/fetch'
 import * as SecureStore from 'expo-secure-store'
 import type { Session } from '../types/contract'
 import { ApiError, createApi } from '../services/api'
+import { consent } from './useConsent'
 import { createSession, StorageError, type Mode } from '../services/session'
 
 const key = 'companion.session.v1'
@@ -118,6 +119,7 @@ export function useSession() {
     return run(async () => {
       try {
         await service.end(session, password)
+        if (password !== undefined && session.email) await consent.forget(session.email)
         setSession(null)
       } catch (e) {
         if (e instanceof StorageError) {

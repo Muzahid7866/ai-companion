@@ -6,6 +6,7 @@ import { ApiError, type createApi } from '../services/api'
 import type { Persona, Message, Note, Turn } from '../types/contract'
 import { Voice } from '../components/Voice'
 import { useBack } from '../hooks/useBack'
+import type { Agree } from '../hooks/useConsent'
 import type { Drafts, Change } from '../services/drafts'
 import { dayLabel, findNotes, matches, noteOrders, preview, type NoteOrder } from '../services/history'
 import Feather from '@expo/vector-icons/Feather'
@@ -22,6 +23,7 @@ type Props = {
   edit: (change: Change) => void
   typing: boolean
   showPreviews: boolean
+  agree: Agree
 }
 
 const names = { companion: 'Companion', coach: 'Career Coach' }
@@ -168,7 +170,7 @@ function NoteList({ api, select, attach, drafts, edit }: Pick<Props, 'api' | 'dr
 
 type ChatStart = { voice?: boolean; note?: Note }
 
-function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, start }: Props & { start: ChatStart }) {
+function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, start, agree }: Props & { start: ChatStart }) {
   const [history, setHistory] = useState<Message[]>([])
   const [outgoing, setOutgoing] = useState('')
   const [refreshing, setRefreshing] = useState(false)
@@ -229,7 +231,7 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
   const value = draft.trim()
   const length = [...value].length
   if (voice) return <Voice recipient={names[persona]} fixture={fixture} close={() => setVoice(false)} note={note?.text}
-    send={async file => {
+    agree={() => agree('voice')} send={async file => {
       try {
         const turn = await api.voice(persona, file, note?.id)
         append(turn)
@@ -354,6 +356,8 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
       <Pressable accessibilityRole="button" accessibilityLabel="Send"
         style={[s.control, { backgroundColor: !loaded || busy || !length || length > 2000 ? c.border : c.accent }]}
         disabled={!loaded || busy || !length || length > 2000} onPress={() => run(async () => {
+          // Cancel keeps the draft and the attached note.
+          if (!await agree('chat')) return
           Keyboard.dismiss()
           followLatest.current = true
           setOutgoing(value)
