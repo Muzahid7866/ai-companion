@@ -1,5 +1,6 @@
 ﻿import React, { useEffect, useRef, useState } from 'react'
-import { Alert, AppState, Linking, Modal, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Alert, AppState, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { clockText, playbackPosition } from '../services/playback'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { File } from 'expo-file-system'
 import { RecordingPresets, requestRecordingPermissionsAsync, useAudioPlayer,
@@ -23,7 +24,13 @@ function Playback({ source, label }: { source: string; label: string }) {
   const player = useAudioPlayer(source)
   const status = useAudioPlayerStatus(player)
   const [failed, setFailed] = useState(false)
+  const position = playbackPosition(status.currentTime, status.duration)
+  async function seek(seconds: number) {
+    setFailed(false)
+    try { await player.seekTo(seconds) } catch { setFailed(true) }
+  }
   async function toggle() {
+    setFailed(false)
     try {
       if (status.playing) return player.pause()
       if (status.didJustFinish || status.currentTime >= status.duration) await player.seekTo(0)
@@ -31,7 +38,29 @@ function Playback({ source, label }: { source: string; label: string }) {
     } catch { setFailed(true) }
   }
   return <>
-    <Action secondary label={(status.playing ? 'Pause ' : 'Play ') + label} onPress={toggle} />
+    <View style={s.track} accessibilityRole="progressbar" accessible accessibilityLabel={label}
+      accessibilityValue={{ min: 0, max: 100, now: position.percent }}>
+      <View style={{ height: 5, backgroundColor: c.accent, width: `${position.percent}%` }} />
+    </View>
+    <View style={s.times}>
+      <Text style={s.time}>{clockText(position.elapsed)}</Text>
+      <Text style={s.time}>{position.total ? clockText(position.total) : '–:––'}</Text>
+    </View>
+    <View style={s.transport}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back five seconds" disabled={!position.elapsed}
+        onPress={() => void seek(position.back)} style={s.skip}>
+        <Feather name="rotate-ccw" size={18} color={position.elapsed ? c.accent : c.muted} />
+        <Text style={s.time}>5s</Text>
+      </Pressable>
+      <View style={{ flex: 1 }}>
+        <Action secondary label={(status.playing ? 'Pause ' : 'Play ') + label} onPress={toggle} />
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Forward five seconds"
+        disabled={position.elapsed >= position.total} onPress={() => void seek(position.forward)} style={s.skip}>
+        <Feather name="rotate-cw" size={18} color={position.elapsed < position.total ? c.accent : c.muted} />
+        <Text style={s.time}>5s</Text>
+      </Pressable>
+    </View>
     {(failed || status.playbackState === 'error') && <Text style={s.error}>Audio unavailable.</Text>}
   </>
 }
@@ -221,6 +250,10 @@ export function Voice({ send, fixture, note, close, recipient }: Props) {
   </Modal>
 }
 const s = StyleSheet.create({
+  transport: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  times: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -8 },
+  time: { fontSize: 12, color: c.muted, fontVariant: ['tabular-nums'] },
+  skip: { width: 46, minHeight: 48, justifyContent: 'center', alignItems: 'center', gap: 3 },
   recipient: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   recorder: { alignItems: 'center', gap: 14, paddingVertical: 20 },
   symbol: { width: 84, height: 84, borderRadius: 42, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' },
