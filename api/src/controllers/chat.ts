@@ -26,8 +26,8 @@ export function createChatController(chat: ChatService) {
   }
 
   const voice: RequestHandler = async (_req, res) => {
-    const { fields: { persona, memoryId }, audio } = uploaded<VoiceFields>(res)
-    res.status(201).json(await chat.sendVoice(currentSession(res).ownerId, persona, audio, memoryId))
+    const { fields: { persona, memoryId }, audio, seconds } = uploaded<VoiceFields>(res)
+    res.status(201).json(await chat.sendVoice(currentSession(res).ownerId, persona, audio, seconds, memoryId))
   }
 
   const history: RequestHandler = async (_req, res) => {

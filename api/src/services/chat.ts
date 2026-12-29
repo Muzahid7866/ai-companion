@@ -2,12 +2,12 @@ import type { Pool } from 'pg'
 import { findMemoryText } from '../db/memories.ts'
 import { deleteMessages, insertMessage, latestMessages, type Message } from '../db/messages.ts'
 import { transaction } from '../db/pool.ts'
+import { refundUsage, takeUsage, type UsageLimits } from '../db/usage.ts'
 import { CRISIS_REPLY, isCrisis } from '../lib/crisis.ts'
 import { ApiError, isMissingOwner } from '../lib/errors.ts'
 import { logError } from '../lib/log.ts'
 import type { AiProvider, Persona } from '../providers/ai/port.ts'
 import type { SpeechProvider } from '../providers/speech/port.ts'
-import type { DailyLimit } from './usage.ts'
 
 /** Contract 0.2: the model sees only the current persona's last 10 messages. */
 export const CONTEXT_MESSAGES = 10
@@ -23,9 +23,9 @@ export type Turn = { user: Message; assistant: Message }
 export type VoiceTurn = Turn & { audioBase64: string }
 export type ChatService = ReturnType<typeof createChatService>
 
-type Providers = { ai: AiProvider; speech: SpeechProvider; limit: DailyLimit; timeoutMs?: number }
+type Providers = { ai: AiProvider; speech: SpeechProvider; limits: UsageLimits; timeoutMs?: number }
 
-export function createChatService(pool: Pool, { ai, speech, limit, timeoutMs = PROVIDER_TIMEOUT_MS }: Providers) {
+export function createChatService(pool: Pool, { ai, speech, limits, timeoutMs = PROVIDER_TIMEOUT_MS }: Providers) {
   /** Any provider failure, timeout or empty answer becomes 503. The call is never retried. */
   async function callProvider<T>(
     name: string, signal: AbortSignal, call: () => Promise<T>, usable: (value: T) => boolean,
@@ -57,15 +57,30 @@ export function createChatService(pool: Pool, { ai, speech, limit, timeoutMs = P
     return note
   }
 
+  /** An account deleted during the request ends it like any other lost session. */
+  async function ownerRequired<T>(write: Promise<T>): Promise<T> {
+    try {
+      return await write
+    } catch (error) {
+      if (isMissingOwner(error)) throw new ApiError('UNAUTHORIZED', 'Sign in again')
+      throw error
+    }
+  }
+
   /** Runs provider work under the daily limit and one deadline; a provider failure gives the call back. */
-  async function limited<T>(ownerId: string, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
-    if (!limit.take(ownerId)) throw new ApiError('LIMIT', 'Daily limit reached. Please try again tomorrow')
+  async function limited<T>(
+    ownerId: string, voiceSeconds: number, work: (signal: AbortSignal) => Promise<T>,
+  ): Promise<T> {
+    const day = await ownerRequired(takeUsage(pool, ownerId, voiceSeconds, limits))
+    if (day === undefined) throw new ApiError('LIMIT', 'Daily limit reached. Please try again tomorrow')
     const deadline = new AbortController()
     const timer = setTimeout(() => deadline.abort(), timeoutMs)
     try {
       return await work(deadline.signal)
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'PROVIDER_DOWN') limit.refund(ownerId)
+      if (error instanceof ApiError && error.code === 'PROVIDER_DOWN') 
+        await refundUsage(pool, ownerId, day, voiceSeconds)
+          .catch(failure => logError('Could not refund usage', failure))
       throw error
     } finally {
       clearTimeout(timer)
@@ -82,16 +97,11 @@ export function createChatService(pool: Pool, { ai, speech, limit, timeoutMs = P
   }
 
   /** Both messages are saved together, and only after every provider answered. */
-  async function saveTurn(ownerId: string, persona: Persona, text: string, answer: string): Promise<Turn> {
-    try {
-      return await transaction(pool, async client => ({
-        user: await insertMessage(client, ownerId, persona, 'user', text),
-        assistant: await insertMessage(client, ownerId, persona, 'assistant', answer),
-      }))
-    } catch (error) {
-      if (isMissingOwner(error)) throw new ApiError('UNAUTHORIZED', 'Sign in again')
-      throw error
-    }
+  function saveTurn(ownerId: string, persona: Persona, text: string, answer: string): Promise<Turn> {
+    return ownerRequired(transaction(pool, async client => ({
+      user: await insertMessage(client, ownerId, persona, 'user', text),
+      assistant: await insertMessage(client, ownerId, persona, 'assistant', answer),
+    })))
   }
 
   function speak(signal: AbortSignal, text: string): Promise<Buffer> {
@@ -109,14 +119,16 @@ export function createChatService(pool: Pool, { ai, speech, limit, timeoutMs = P
       const note = await selectedNote(ownerId, memoryId)
       // No provider and no daily limit stands between the user and the helpline.
       const answer = isCrisis(text) ? CRISIS_REPLY
-        : await limited(ownerId, signal => reply(signal, ownerId, persona, text, note))
+        : await limited(ownerId, 0, signal => reply(signal, ownerId, persona, text, note))
       return saveTurn(ownerId, persona, text, answer)
     },
 
     /** The audio is only passed to the speech provider and is never stored. */
-    async sendVoice(ownerId: string, persona: Persona, audio: Buffer, memoryId?: string): Promise<VoiceTurn> {
+    async sendVoice(
+      ownerId: string, persona: Persona, audio: Buffer, seconds: number, memoryId?: string,
+    ): Promise<VoiceTurn> {
       const note = await selectedNote(ownerId, memoryId)
-      const { transcript, answer, spoken } = await limited(ownerId, async signal => {
+      const { transcript, answer, spoken } = await limited(ownerId, Math.ceil(seconds), async signal => {
         const heard = await callProvider(`speech/${speech.name}`, signal,
           () => speech.transcribe(audio, signal), nonblank)
         const transcript = heard.trim()

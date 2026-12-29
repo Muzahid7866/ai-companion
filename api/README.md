@@ -26,17 +26,24 @@ Test files run one at a time because each one resets that database.
 
 ## Status
 
-| Working | Not built yet |
+| Working | Not finished |
 |---|---|
-| `POST /v1/register`, `POST /v1/login`, `DELETE /v1/session`, `DELETE /v1/me` | Real AI and speech providers |
-| `POST /v1/chat`, `GET /v1/messages`, `DELETE /v1/messages` (mock AI only) | Persona names and styles (client question 5) |
-| `POST /v1/memories`, `GET /v1/memories?q=`, `DELETE /v1/memories/{id}` | |
+| `POST /v1/register`, `POST /v1/login`, `DELETE /v1/session`, `DELETE /v1/me` | Real speech provider: none is chosen |
+| `POST /v1/chat`, `GET /v1/messages`, `DELETE /v1/messages` (mock AI by default) | Real AI: built but never run against the live service |
+| `POST /v1/memories`, `GET /v1/memories?q=`, `DELETE /v1/memories/{id}` | Persona wording: provisional (client question 5) |
 | `POST /v1/voice` (mock speech only) | |
 
-- `src/providers/ai` and `src/providers/speech` have the provider interfaces and mocks only. Chat
-  replies are fixed `[Demo]` lines, voice notes get a fixed `[Demo transcript]` and one sample MP3.
-  There is no real AI or speech yet; `AI_PROVIDER` and `SPEECH_PROVIDER` accept only `mock`
-  and `mock-down`, which fails every call so you can show an outage. Restart the server to switch.
+- By default nothing is paid. Chat replies are fixed `[Demo]` lines; voice notes get a fixed
+  `[Demo transcript]` and one sample MP3.
+- `AI_PROVIDER` is `mock`, `mock-down` (fails every call, to show an outage) or `openai`.
+  `SPEECH_PROVIDER` is `mock` or `mock-down`. Restart the server to switch.
+- **`AI_PROVIDER=openai` is paid** and needs `OPENAI_API_KEY` in `.env`. Its tests use a fake server
+  only, so try it with synthetic messages first. It sends `store: false`. Nothing switches to it
+  automatically, and setting a key alone does not turn it on. The mobile app must show its
+  "sent to an outside AI service" notice before real users.
+- Speech: OpenAI's MP3 endpoint (`/v1/audio/speech`) shuts down on 6 January 2027, so the planned
+  OpenAI speech adapter was not built. Choose a provider that handles Hindi and Hinglish.
+- Persona instructions are in `src/providers/ai/prompts.ts`.
 - `mock.mjs` is the old chat fixture. It also uses port 3000, so do not run both at once.
 
 ## Behaviour to know
@@ -60,9 +67,11 @@ Test files run one at a time because each one resets that database.
   (`audio/mp4`, at most 5 MiB and 30 seconds by its MP4 header). Over 5 MiB is `413`, over 30
   seconds or unreadable is `400`. The audio goes only to the speech provider and is never stored;
   the transcript and the reply are saved like a chat turn.
-- Each user gets `PROVIDER_DAILY_LIMIT` chat or voice requests per UTC day (default 200, a
-  placeholder until the client sets a cap), then `429 LIMIT`. Requests the provider fails do not
-  count. Counts are in memory, like the login limit.
+- Each user gets `DAILY_CHAT_LIMIT_PER_USER` AI calls (default 100; a voice note is one too) and
+  `DAILY_VOICE_SECONDS_PER_USER` of recordings (default 300) per UTC day, then `429 LIMIT`. Both are
+  placeholders until the client sets a cap. Calls the provider fails are given back. Counts are in the
+  `usage_daily` table, so a restart does not reset them.
+- Expired sessions are deleted at startup and every hour.
 - Note search (`q`) is a literal, case-insensitive substring; `%` and `_` are plain characters.
   A blank `q` lists every note. A malformed note id in the path returns `404`, like a missing one.
 - Unexpected failures return `500 INTERNAL` (contract 0.2). `503 PROVIDER_DOWN` is only for AI and speech providers.

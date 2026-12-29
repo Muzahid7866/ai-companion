@@ -7,7 +7,7 @@ import { mp4DurationSeconds } from '../lib/mp4.ts'
 export const MAX_AUDIO_BYTES = 5 * 1024 * 1024
 export const MAX_AUDIO_SECONDS = 30
 
-export type VoiceUpload<T> = { fields: T; audio: Buffer }
+export type VoiceUpload<T> = { fields: T; audio: Buffer; seconds: number }
 
 /**
  * Reads one multipart `audio` file (audio/mp4, at most 5 MiB and 30 seconds) and the text fields,
@@ -75,7 +75,7 @@ export function voiceUpload(fieldsSchema: ZodType): RequestHandler {
         return finish(new ApiError('INVALID_INPUT', 'The recording could not be read'))
       if (seconds > MAX_AUDIO_SECONDS)
         return finish(new ApiError('INVALID_INPUT', 'Recordings can be up to 30 seconds'))
-      res.locals.upload = { fields: result.data, audio } satisfies VoiceUpload<unknown>
+      res.locals.upload = { fields: result.data, audio, seconds } satisfies VoiceUpload<unknown>
       finish()
     })
     req.pipe(parser)

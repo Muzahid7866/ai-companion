@@ -64,8 +64,9 @@ test('the full pilot demo, then account deletion leaves nothing behind', async (
     `SELECT (SELECT count(*)::int FROM users WHERE id = $1) AS users,
             (SELECT count(*)::int FROM sessions WHERE owner_id = $1) AS sessions,
             (SELECT count(*)::int FROM messages WHERE owner_id = $1) AS messages,
-            (SELECT count(*)::int FROM memories WHERE owner_id = $1) AS memories`, [id])).rows[0]
-  assert.deepEqual(left, { users: 0, sessions: 0, messages: 0, memories: 0 })
+            (SELECT count(*)::int FROM memories WHERE owner_id = $1) AS memories,
+            (SELECT count(*)::int FROM usage_daily WHERE owner_id = $1) AS usage`, [id])).rows[0]
+  assert.deepEqual(left, { users: 0, sessions: 0, messages: 0, memories: 0, usage: 0 })
   assert.equal((await request(app).get('/v1/memories').set({ Authorization: `Bearer ${second}` })).status, 401,
     'every session of the deleted account stops working')
   assert.equal((await request(app).post('/v1/login').send({ email, password })).status, 401)

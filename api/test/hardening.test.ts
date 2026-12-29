@@ -5,7 +5,7 @@ import { after, test } from 'node:test'
 import request, { type Response } from 'supertest'
 import { createApp } from '../src/app.ts'
 import { CRISIS_REPLY, isCrisis } from '../src/lib/crisis.ts'
-import { selectAiProvider } from '../src/providers/ai/index.ts'
+import { mockDownAiProvider } from '../src/providers/ai/mock.ts'
 import type { AiProvider } from '../src/providers/ai/port.ts'
 import { selectSpeechProvider } from '../src/providers/speech/index.ts'
 import type { SpeechProvider } from '../src/providers/speech/port.ts'
@@ -138,7 +138,7 @@ test('one deadline covers all provider work, and the provider is told to stop', 
 
 test('mock-down shows an outage in chat and voice', async t => {
   t.mock.method(console, 'error', () => {})
-  const aiDown = createApp(pool, config, { ai: selectAiProvider('mock-down') })
+  const aiDown = createApp(pool, config, { ai: mockDownAiProvider })
   const speechDown = createApp(pool, config, { speech: selectSpeechProvider('mock-down') })
   const me = await person()
   assertError(await chat(aiDown, me, 'Hi'), 503, 'PROVIDER_DOWN')
@@ -169,7 +169,7 @@ test('a self-harm message gets the helpline, not the model, even with the limit 
   t.mock.method(console, 'error', () => {})
   let calls = 0
   const ai: AiProvider = { name: 'spy', reply: async () => { calls++; return 'OK' } }
-  const server = createApp(pool, config, { ai, providerDailyLimit: 1 })
+  const server = createApp(pool, config, { ai, limits: { chatCalls: 1, voiceSeconds: 300 } })
   const me = await person(server)
   assert.equal((await chat(server, me, 'Hi')).status, 201)
   assertError(await chat(server, me, 'Hi again'), 429, 'LIMIT')
@@ -181,13 +181,13 @@ test('a self-harm message gets the helpline, not the model, even with the limit 
   assert.match(CRISIS_REPLY, /14416/)
   assert.equal(calls, 1)
   assert.equal(await countMessages(me), 4, 'the turn is saved like any other')
-  assert.equal((await chat(createApp(pool, config, { ai: selectAiProvider('mock-down') }), me, 'I want to die')).status, 201)
+  assert.equal((await chat(createApp(pool, config, { ai: mockDownAiProvider }), me, 'I want to die')).status, 201)
 })
 
 test('a spoken self-harm message gets the helpline, with text only when speech fails', async t => {
   t.mock.method(console, 'error', () => {})
   const spoken: string[] = []
-  const ai = selectAiProvider('mock-down')
+  const ai = mockDownAiProvider
   const transcribe = async () => 'I want to die'
   const working: SpeechProvider = {
     name: 'ok', transcribe, synthesize: async text => { spoken.push(text); return Buffer.from('mp3') },
