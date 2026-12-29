@@ -7,6 +7,7 @@ import type { Persona, Message, Note, Turn } from '../types/contract'
 import { Voice } from '../components/Voice'
 import { useBack } from '../hooks/useBack'
 import type { Drafts, Change } from '../services/drafts'
+import { dayLabel, matches } from '../services/history'
 import Feather from '@expo/vector-icons/Feather'
 
 export type Tab = 'Home' | 'Chat' | 'Memory' | 'Profile'
@@ -90,7 +91,7 @@ function NoteList({ api, select, drafts, edit }: Pick<Props, 'api' | 'drafts' | 
   useEffect(() => { void load() }, [api])
   const value = draft.trim()
   const length = [...value].length
-  const filtered = notes.filter(n => n.text.toLowerCase().includes(query.trim().toLowerCase()))
+  const filtered = matches(notes, query)
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
     <Text style={s.title}>{select ? 'Share one note' : 'Saved notes'}</Text>
     <Text style={s.body}>{select ? 'This note goes with your next message only. Its text may appear in chat history.'
@@ -146,8 +147,17 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, i
   const [note, setNote] = useState<Note>()
   const [picking, setPicking] = useState(false)
   const [voice, setVoice] = useState(initialVoice)
+  const [search, setSearch] = useState<string | null>(null)
+  const searching = search !== null
+  const visible = matches(history, search ?? '')
+  useBack(searching, () => setSearch(null))
   useBack(picking, () => setPicking(false))
   const list = useRef<ScrollView>(null)
+  function positionThread() {
+    if (searching) list.current?.scrollTo({ y: 0, animated: false })
+    else list.current?.scrollToEnd({ animated: false })
+  }
+  useEffect(positionThread, [search])
   const { busy, error, run } = useTask()
   const load = () => run(async () => {
     setHistory((await api.messages(persona)).items)
@@ -183,18 +193,36 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, i
     ])
   }
   return <View style={s.chat}>
-    {!typing && <View style={s.between}>
+    {searching && <View style={{ gap: 6, marginTop: 10 }}>
+      <View style={[s.row, s.search]}>
+        <Feather name="search" size={18} color={c.muted} />
+        <TextInput autoFocus accessibilityLabel="Search chat" placeholder="Search this chat"
+          placeholderTextColor={c.muted} value={search} onChangeText={setSearch} autoCorrect={false}
+          style={{ flex: 1, minHeight: 48, color: c.ink, fontSize: 16 }} returnKeyType="search" />
+        <Link label="Done" onPress={() => setSearch(null)} />
+      </View>
+      <Text accessibilityLiveRegion="polite" style={s.caption}>
+        {visible.length} of {history.length} messages · Latest 50 only
+      </Text>
+    </View>}
+    {!typing && !searching && <View style={s.between}>
       <Link label={note ? 'Remove note' : '+ Add a note'} disabled={busy}
         onPress={() => note ? setNote(undefined) : setPicking(true)} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Search chat" style={s.control}
+        disabled={busy || !loaded} onPress={() => setSearch('')}>
+        <Feather name="search" size={19} color={c.accent} />
+      </Pressable>
       <Link label="Clear chat" danger disabled={busy || !history.length}
         onPress={() => confirm('Clear ' + names[persona] + ' chat?', 'Saved notes and the other chat will stay.',
           () => run(async () => { await api.clearChat(persona); setHistory([]) }))} />
     </View>}
     {note && <Text numberOfLines={2} style={s.caption}>Next message only · {note.text}</Text>}
     <ScrollView ref={list} contentContainerStyle={s.thread} keyboardShouldPersistTaps="handled"
-      onLayout={() => list.current?.scrollToEnd({ animated: false })}
-      onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}>
-      {loaded && !history.length && <View style={s.card}>
+      onLayout={positionThread} onContentSizeChange={positionThread}>
+      {searching && !visible.length && <Text style={s.body}>
+        {history.length ? 'No matching messages.' : 'No messages in this chat yet.'}
+      </Text>}
+      {loaded && !searching && !history.length && <View style={s.card}>
         <Text style={s.heading}>{persona === 'coach' ? 'What are you working toward?' : 'How’s your day going?'}</Text>
         <Text style={s.body}>Write in English or Hinglish, or send a short voice note.</Text>
         {!draft && (persona === 'coach'
@@ -205,9 +233,12 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, i
             <Feather name="arrow-up-right" size={18} color={c.accent} />
           </Pressable>)}
       </View>}
-      {history.map(item => {
+      {visible.map((item, index) => {
         const mine = item.role === 'user'
-        return <View key={item.id} style={[s.bubble, mine ? s.mine : s.theirs]}>
+        const label = dayLabel(item, visible[index - 1])
+        return <React.Fragment key={item.id}>
+          {!!label && <Text style={[s.caption, { textAlign: 'center' }]}>{label}</Text>}
+          <View style={[s.bubble, mine ? s.mine : s.theirs]}>
           <View style={s.between}>
             <Text style={[s.caption, mine && s.light]}>{mine ? 'You' : names[persona]} · {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Copy to note draft" disabled={busy}
@@ -217,11 +248,13 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, i
           </View>
           <Text selectable style={[s.text, mine && s.light]}>{item.text}</Text>
         </View>
+        </React.Fragment>
       })}
       {busy && <ActivityIndicator color={c.accent} />}
     </ScrollView>
     <Notice text={error} />
     {error && !busy ? <Link label="Reload chat" onPress={load} /> : null}
+    {!searching && <>
     <Text style={s.small}>{fixture ? 'Demo · Sample replies only' : 'Sending shares text, recent chat and any selected note with the provider.'}</Text>
     {length > 1800 && <Text style={length > 2000 ? s.error : s.caption}>{length} / 2000</Text>}
     <View style={s.composer}>
@@ -240,6 +273,7 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, i
         <Feather name="arrow-up" size={23} color={!loaded || busy || !length || length > 2000 ? c.muted : c.white} />
       </Pressable>
     </View>
+    </>}
   </View>
 }
 
