@@ -29,7 +29,7 @@ Test files run one at a time because each one resets that database.
 | Working | Not finished |
 |---|---|
 | `POST /v1/register`, `POST /v1/login`, `DELETE /v1/session`, `DELETE /v1/me` | Real speech (Sarvam): works live with synthetic recordings, not yet from a phone |
-| `POST /v1/chat`, `GET /v1/messages`, `DELETE /v1/messages` (mock AI by default) | Real AI: built but never run against the live service |
+| `POST /v1/chat`, `GET /v1/messages`, `DELETE /v1/messages` (mock AI by default) | Real AI (OpenAI): works live with synthetic messages, not yet from the app |
 | `POST /v1/memories`, `GET /v1/memories?q=`, `DELETE /v1/memories/{id}` | Persona wording: provisional (client question 5) |
 | `POST /v1/voice` (mock speech only) | |
 
@@ -37,8 +37,8 @@ Test files run one at a time because each one resets that database.
   `[Demo transcript]` and one sample MP3.
 - `AI_PROVIDER` is `mock`, `mock-down` (fails every call, to show an outage) or `openai`.
   `SPEECH_PROVIDER` is `mock`, `mock-down` or `sarvam`. Restart the server to switch.
-- **`AI_PROVIDER=openai` is paid** and needs `OPENAI_API_KEY` in `.env`. Its tests use a fake server
-  only, so try it with synthetic messages first. It sends `store: false`. Nothing switches to it
+- **`AI_PROVIDER=openai` is paid** and needs `OPENAI_API_KEY` in `.env`. Its tests use a fake server;
+  it was also checked live on 29 Dec 2026 with synthetic messages (gpt-6-luna, 1 to 4 seconds a reply). It sends `store: false`. Nothing switches to it
   automatically, and setting a key alone does not turn it on. The mobile app must show its
   "sent to an outside AI service" notice before real users.
 - **`SPEECH_PROVIDER=sarvam` is paid** and needs `SARVAM_API_KEY`. It was chosen for Hindi and Hinglish
