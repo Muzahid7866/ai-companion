@@ -2,7 +2,8 @@ export const languages = ['English', 'Hindi', 'Hinglish'] as const
 export type Details = { name: string; phone: string; city: string; language: typeof languages[number] }
 export type Customer = Details & { id: string; email: string; createdAt: string }
 export type ProfileData = Customer & { role: 'customer' | 'admin' }
-export type Directory = { items: Customer[]; total: number; matching: number; offset: number }
+export type Entry = Customer & { source: 'manual' | 'registered' }
+export type Directory = { items: Entry[]; total: number; matching: number; offset: number }
 
 export function blankDetails(): Details {
   return { name: '', phone: '', city: '', language: 'English' }
@@ -41,12 +42,16 @@ export function isProfile(value: unknown): value is ProfileData {
   return customer(value) && 'role' in value && (value.role === 'customer' || value.role === 'admin')
 }
 
+export function isEntry(value: unknown): value is Entry {
+  return customer(value) && 'source' in value && (value.source === 'registered' || value.source === 'manual')
+}
+
 export function isDirectory(value: unknown): value is Directory {
   if (!value || typeof value !== 'object') return false
   const page = value as Directory
   return [page.total, page.matching, page.offset].every(n => Number.isSafeInteger(n) && n >= 0)
     && page.matching <= page.total && Array.isArray(page.items) && page.items.length <= 20
-    && page.items.every(customer) && page.items.length <= page.matching
+    && page.items.every(isEntry) && page.items.length <= page.matching
 }
 
 export function initials(name: string, email: string) {

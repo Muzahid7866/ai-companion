@@ -4,9 +4,9 @@ import Feather from '@expo/vector-icons/Feather'
 import { Action } from '../components/Action'
 import { useBack } from '../hooks/useBack'
 import { ApiError, type createApi } from '../services/api'
-import type { Directory } from '../services/profile'
+import type { Directory, Entry } from '../services/profile'
 import { colors as c } from '../theme/tokens'
-import { DetailsView, Identity } from './CustomerProfile'
+import { DetailsView, Editor, Identity } from './CustomerProfile'
 
 export function Admin({ api, close, demo }: {
   api: ReturnType<typeof createApi>; close: () => void; demo: boolean
@@ -16,6 +16,8 @@ export function Admin({ api, close, demo }: {
   const [page, setPage] = useState<Directory>()
   const [error, setError] = useState('')
   const [expanded, setExpanded] = useState<string>()
+  const [editing, setEditing] = useState<Entry | 'new'>()
+  const [notice, setNotice] = useState('')
   const [foreground, setForeground] = useState(AppState.currentState === 'active')
   useBack(true, () => expanded ? setExpanded(undefined) : close())
   useEffect(() => {
@@ -43,6 +45,7 @@ export function Admin({ api, close, demo }: {
   }, [api, request, foreground])
   function search(query: string) {
     Keyboard.dismiss()
+    setNotice('')
     setRequest({ query: query.trim(), offset: 0 })
   }
   const visible = page && foreground ? page : undefined
@@ -60,8 +63,17 @@ export function Admin({ api, close, demo }: {
     <View style={s.banner}>
       <Text style={s.eyebrow}>{demo ? 'DEMO ADMIN' : 'ADMIN'}</Text>
       <Text accessibilityRole="header" style={s.title}>Customers</Text>
-      <Text style={s.sub}>{visible ? visible.total + ' registered' : 'Registered accounts'} · Admins excluded</Text>
+      <Text style={s.sub}>{visible ? visible.total + ' records' : 'Directory'} · Admins excluded</Text>
     </View>
+    {visible && <Action label="Add customer" onPress={() => setEditing('new')} />}
+    {!!notice && <Text accessibilityLiveRegion="polite" style={s.link}>{notice}</Text>}
+    {editing && <Editor api={api} fixture={demo} mode="admin" person={editing === 'new' ? undefined : editing}
+      close={() => setEditing(undefined)} saved={() => {
+        if (editing === 'new') { setInput(''); search('') }
+        else setRequest({ ...request })
+        setNotice(editing === 'new' ? 'Customer added' : 'Changes saved')
+        setEditing(undefined)
+      }} />}
     <View style={s.search}>
       <TextInput accessibilityLabel="Search customers" placeholder="Name, email, phone or city"
         placeholderTextColor={c.muted} style={s.input} value={input} autoCapitalize="none" autoCorrect={false}
@@ -86,7 +98,11 @@ export function Admin({ api, close, demo }: {
           <View style={{ flex: 1 }}><Identity person={person} /></View>
           <Feather name={expanded === person.id ? 'chevron-up' : 'chevron-down'} size={19} color={c.accent} />
         </Pressable>
-        {expanded === person.id && <DetailsView person={person} />}
+        <Text style={s.hint}>{person.source === 'manual' ? 'Manual contact · No login' : 'Registered account'}</Text>
+        {expanded === person.id && <>
+          <DetailsView person={person} />
+          <Action secondary label="Edit customer" onPress={() => setEditing(person)} />
+        </>}
       </View>)}
       {visible.matching > 20 && <View style={s.row}>
         <Action secondary label="Previous" disabled={!visible.offset}

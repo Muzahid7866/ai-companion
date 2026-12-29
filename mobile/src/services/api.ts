@@ -1,5 +1,5 @@
 import type { Persona, Session, Message, Turn, Note, Items } from '../types/contract'
-import { cleanDetails, isDirectory, isProfile, type Details } from './profile.ts'
+import { cleanDetails, isDirectory, isEntry, isProfile, type Details } from './profile.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -84,7 +84,7 @@ export function createApi(base: string, token: () => string | undefined, transpo
 
   // Each signed-in client outlives its screens. Reopening a tab must not read
   // stale history or submit the same draft while the first write is pending.
-  type Channel = Persona | 'notes' | 'profile'
+  type Channel = Persona | 'notes' | 'profile' | 'customers'
   const pending = new Map<Channel, Promise<void>>()
   async function write<T>(key: Channel, perform: () => Promise<T>) {
     if (pending.has(key)) throw new ApiError(409, 'WRITE_PENDING', 'Request already in progress')
@@ -106,8 +106,12 @@ export function createApi(base: string, token: () => string | undefined, transpo
     profile: () => read('profile', () => request('/me', 'GET', 200, isProfile)),
     saveProfile: (details: Details) =>
       write('profile', () => request('/me', 'PUT', 200, isProfile, cleanDetails(details))),
-    customers: (query = '', offset = 0) => request('/admin/customers?offset=' + offset +
-      (query.trim() ? '&q=' + encodeURIComponent(query.trim()) : ''), 'GET', 200, isDirectory),
+    customers: (query = '', offset = 0) => read('customers', () => request('/admin/customers?offset=' + offset +
+      (query.trim() ? '&q=' + encodeURIComponent(query.trim()) : ''), 'GET', 200, isDirectory)),
+    addCustomer: (email: string, details: Details) => write('customers', () =>
+      request('/admin/customers', 'POST', 201, isEntry, { email: email.trim().toLowerCase(), ...cleanDetails(details) })),
+    editCustomer: (id: string, details: Details) => write('customers', () =>
+      request('/admin/customers/' + encodeURIComponent(id), 'PUT', 200, isEntry, cleanDetails(details))),
     removeAccount: (password: string) => request('/me', 'DELETE', 204, empty, { password }),
     messages: (persona: Persona) => read(persona, () => request('/messages?persona=' + persona, 'GET', 200, list(message))),
     clearChat: (persona: Persona) => write(persona, () => request('/messages?persona=' + persona, 'DELETE', 204, empty)),

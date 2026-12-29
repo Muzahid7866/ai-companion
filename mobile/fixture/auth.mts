@@ -3,11 +3,15 @@ import { durationSeconds, makeWorkspace, workspace } from './workspace.mts'
 import { createServer } from 'node:http'
 import { randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
 import { emailError, passwordError } from '../src/services/validation.ts'
-import { blankDetails, cleanDetails, validDetails, type ProfileData } from '../src/services/profile.ts'
+import { blankDetails, cleanDetails, validDetails, type Entry, type ProfileData } from '../src/services/profile.ts'
 
 export function fixture(now = Date.now, fault = '', admin?: { email: string; password: string }) {
   const accounts = new Map<string, { salt: string, hash: Buffer, space: ReturnType<typeof makeWorkspace>, profile: ProfileData }>()
   const sessions = new Map<string, { email: string, expires: number }>()
+  const contacts = new Map<string, Entry>()
+  function registered(p: ProfileData): Entry {
+    return { id: p.id, email: p.email, createdAt: p.createdAt, source: 'registered', ...cleanDetails(p) }
+  }
 
   function create(email: string, password: string, role: ProfileData['role']) {
     const salt = randomUUID()
@@ -90,8 +94,32 @@ export function fixture(now = Date.now, fault = '', admin?: { email: string; pas
         return send(200, current.profile)
       }
       const url = new URL(req.url!, 'http://localhost')
+      if (url.pathname.startsWith('/v1/admin/') && current.profile.role !== 'admin') return fail(403, 'FORBIDDEN')
+      if (route === 'POST /v1/admin/customers') {
+        if (typeof email !== 'string' || email.length > 254 || emailError(email) || email !== email.trim()
+          || !validDetails(data) || !data.name || Object.keys(data).length !== 5) return fail(400, 'INVALID_INPUT')
+        const address = email.toLowerCase()
+        if (accounts.has(address) || [...contacts.values()].some(p => p.email === address)) return fail(409, 'EMAIL_TAKEN')
+        const entry: Entry = { ...cleanDetails(data), email: address, id: randomUUID(),
+          createdAt: new Date(now()).toISOString(), source: 'manual' }
+        contacts.set(entry.id, entry)
+        return send(201, entry)
+      }
+      const customerId = /^PUT \/v1\/admin\/customers\/([\da-f-]+)$/.exec(route)?.[1]
+      if (customerId) {
+        if (!validDetails(data) || Object.keys(data).length !== 4) return fail(400, 'INVALID_INPUT')
+        const contact = contacts.get(customerId)
+        if (contact) {
+          if (!data.name) return fail(400, 'INVALID_INPUT')
+          Object.assign(contact, cleanDetails(data))
+          return send(200, contact)
+        }
+        const target = [...accounts.values()].find(a => a.profile.role === 'customer' && a.profile.id === customerId)
+        if (!target) return fail(404, 'NOT_FOUND')
+        Object.assign(target.profile, cleanDetails(data))
+        return send(200, registered(target.profile))
+      }
       if (req.method === 'GET' && url.pathname === '/v1/admin/customers') {
-        if (current.profile.role !== 'admin') return fail(403, 'FORBIDDEN')
         const params = url.searchParams
         const q = (params.get('q') ?? '').trim().toLowerCase()
         const start = params.get('offset') ?? '0'
@@ -100,11 +128,10 @@ export function fixture(now = Date.now, fault = '', admin?: { email: string; pas
           return fail(400, 'INVALID_INPUT')
         }
         const offset = Number(start)
-        const all = Array.from(accounts.values(), a => a.profile).filter(p => p.role === 'customer').reverse()
+        const all = Array.from(accounts.values(), a => a.profile).filter(p => p.role === 'customer')
+          .map(registered).concat([...contacts.values()]).reverse().sort((a,b) => b.createdAt.localeCompare(a.createdAt))
         const results = all.filter(p => [p.name, p.email, p.phone, p.city].some(t => t.toLowerCase().includes(q)))
-        const items = results.slice(offset, offset + 20).map(p => ({
-          id: p.id, email: p.email, createdAt: p.createdAt, ...cleanDetails(p),
-        }))
+        const items = results.slice(offset, offset + 20)
         return send(200, { items, offset, total: all.length, matching: results.length })
       }
       if (route === 'DELETE /v1/session') {

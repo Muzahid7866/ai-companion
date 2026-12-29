@@ -6,7 +6,8 @@ import { Action } from '../components/Action'
 import type { Account } from '../hooks/useSession'
 import { colors as c } from '../theme/tokens'
 import { ApiError, type createApi } from '../services/api'
-import { cleanDetails, detailsError, initials, languages, type Customer, type Details, type ProfileData } from '../services/profile'
+import { blankDetails, cleanDetails, detailsError, initials, languages, type Customer, type Details, type Entry, type ProfileData } from '../services/profile'
+import { emailError } from '../services/validation'
 
 type Api = ReturnType<typeof createApi>
 export function Identity({ person }: { person: Pick<Customer, 'email' | 'name'> }) {
@@ -19,12 +20,12 @@ export function Identity({ person }: { person: Pick<Customer, 'email' | 'name'> 
   </View>
 }
 
-export function DetailsView({ person }: { person: Customer }) {
+export function DetailsView({ person }: { person: Customer & { source?: Entry['source'] } }) {
   return <View style={s.fields}>
     {[
       ['Phone', person.phone || 'Not added'], ['City', person.city || 'Not added'],
       ['Language', person.language],
-      ['Joined', new Date(person.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })],
+      [person.source === 'manual' ? 'Added' : 'Joined', new Date(person.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })],
     ].map(([key, value]) => <View key={key} style={s.row}>
       <Text style={[s.hint, { width: 96 }]}>{key}</Text>
       <Text selectable style={[s.label, { flex: 1, textAlign: 'right' }]}>{value}</Text>
@@ -32,15 +33,24 @@ export function DetailsView({ person }: { person: Customer }) {
   </View>
 }
 
-function Editor({ api, person, close, saved, fixture }: {
-  api: Api; person: ProfileData; close: () => void; saved: (next: ProfileData) => void; fixture: boolean
-}) {
-  const [draft, setDraft] = useState<Details>(() => cleanDetails(person))
+type EditorProps = { api: Api; close: () => void; fixture: boolean } & (
+  { mode: 'self'; person: ProfileData; saved: (next: ProfileData) => void } |
+  { mode: 'admin'; person?: Entry; saved: (next: Entry) => void }
+)
+
+export function Editor(props: EditorProps) {
+  const { api, person, close, fixture } = props
+  const adding = !person
+  const original = person ? cleanDetails(person) : blankDetails()
+  const [draft, setDraft] = useState<Details>(original)
+  const [email, setEmail] = useState(person?.email ?? '')
+  const [attempted, setAttempted] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const lock = useRef(false)
-  const issue = detailsError(draft)
-  const changed = JSON.stringify(cleanDetails(draft)) !== JSON.stringify(cleanDetails(person))
+  const manual = props.mode === 'admin' && (!props.person || props.person.source === 'manual')
+  const issue = (adding && emailError(email)) || (manual && !draft.name.trim() && 'Enter a full name.') || detailsError(draft)
+  const changed = JSON.stringify(cleanDetails(draft)) !== JSON.stringify(original) || email !== (person?.email ?? '')
   function cancel() {
     if (lock.current) return
     if (!changed) return close()
@@ -49,22 +59,34 @@ function Editor({ api, person, close, saved, fixture }: {
     ])
   }
   async function save() {
+    setAttempted(true)
     if (lock.current || issue || !changed) return
     lock.current = true
     setBusy(true)
     try {
-      saved(await api.saveProfile(draft))
+      if (props.mode === 'self') props.saved(await api.saveProfile(draft))
+      else props.saved(props.person ? await api.editCustomer(props.person.id, draft) : await api.addCustomer(email, draft))
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 400 ? 'Check your details and try again.'
-        : 'Save not confirmed. Reopen Profile to check before retrying.')
+      if (e instanceof ApiError && e.status === 409) setError('This email is already in use. Search the directory first.')
+      else if (e instanceof ApiError && e.status === 403) setError('You no longer have permission to save these changes.')
+      else if (e instanceof ApiError && e.status === 400) setError('Check your details and try again.')
+      else setError('Save not confirmed. Close and refresh before retrying.')
     } finally { lock.current = false; setBusy(false) }
   }
   return <Modal visible animationType="slide" onRequestClose={cancel}>
     <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
-        <Text accessibilityRole="header" style={s.heading}>Edit profile</Text>
-        <Text style={s.hint}>Signed in as {person.email}</Text>
-        <Text style={s.hint}>{fixture ? 'Local demo. Use fictional details only. ' : ''}These fields are optional. Account administrators can see them.</Text>
+        <Text accessibilityRole="header" style={s.heading}>{adding ? 'Add customer' : props.mode === 'self' ? 'Edit profile' : 'Edit customer'}</Text>
+        {person ? <Text style={s.hint}>{person.email}</Text> : <View style={{ gap: 6 }}>
+          <Text style={s.label}>Email</Text>
+          <TextInput accessibilityLabel="Customer email" value={email} editable={!busy} autoCapitalize="none"
+            keyboardType="email-address" autoCorrect={false} maxLength={254} style={s.input}
+            onChangeText={v => { setEmail(v); setError('') }} />
+        </View>}
+        <Text style={s.hint}>{fixture ? 'Local demo. Use fictional details only. ' : ''}{manual
+          ? 'Name and email are required. A manual contact has no login. No invitation will be sent.'
+          : props.mode === 'admin' ? 'These changes will appear in the customer’s profile.'
+          : 'These fields are optional. Account administrators can see them.'}</Text>
         {(['name', 'phone', 'city'] as const).map(key => {
           const label = { name: 'Full name', phone: 'Phone number', city: 'City' }[key]
           return <View key={key} style={{ gap: 6 }}>
@@ -82,8 +104,8 @@ function Editor({ api, person, close, saved, fixture }: {
             <Text style={{ color: draft.language === language ? c.white : c.accent, fontWeight: '600' }}>{language}</Text>
           </Pressable>)}</View>
         <Text style={s.hint}>This records your preference. It doesn’t change the app language.</Text>
-        {!!(issue || error) && <Text accessibilityRole="alert" style={{ color: c.danger }}>{issue || error}</Text>}
-        <Action label="Save changes" onPress={save} loading={busy} disabled={!!issue || !changed} />
+        {!!((attempted && issue) || error) && <Text accessibilityRole="alert" style={{ color: c.danger }}>{issue || error}</Text>}
+        <Action label={adding ? 'Add customer' : 'Save changes'} onPress={save} loading={busy} disabled={!changed} />
         <Action label="Cancel" secondary disabled={busy} onPress={cancel} />
       </ScrollView>
     </SafeAreaView>
@@ -119,7 +141,7 @@ export function CustomerProfile({ account, openAdmin }: { account: Account; open
         <Text style={[s.label, { flex: 1, color: c.white }]}>Admin · Customers</Text>
         <Feather name="chevron-right" size={20} color={c.white} />
       </Pressable>}
-      {editing && <Editor api={api} person={person} fixture={account.fixture} close={() => setEditing(false)}
+      {editing && <Editor mode="self" api={api} person={person} fixture={account.fixture} close={() => setEditing(false)}
         saved={next => { setPerson(next); setUpdated(true); setEditing(false) }} />}
     </> : error ? <>
       {!!account.email && <Text selectable style={s.label}>{account.email}</Text>}
