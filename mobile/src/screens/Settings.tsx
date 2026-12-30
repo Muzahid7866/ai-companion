@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, View } from 'react-native'
 import { Directory } from 'expo-file-system'
 import { Action } from '../components/Action'
-import { Chips, confirm, explain, Header, Link, Notice, ui, useTask } from '../components/ui'
+import { SettingLabel, Chips, confirm, explain, Header, Link, Notice, ui, useTask } from '../components/ui'
 import { useBack } from '../hooks/useBack'
 import type { createApi } from '../services/api'
 import { localDay } from '../services/moods'
@@ -36,16 +36,16 @@ export function ReplySettings({ api, back }: Screen) {
     <Notice text={error} />
     {!value && (busy ? <ActivityIndicator color={c.accent} /> : <Link label="Reload" onPress={load} />)}
     {value && <View style={ui.card}>
-      <Text style={ui.label}>Reply length</Text>
+      <SettingLabel name="align-left" label="Reply length" />
       <Chips label="Reply length" options={lengthOptions} value={value.replyLength} disabled={busy} onChange={replyLength => save({ replyLength })} />
-      <Text style={ui.label}>Reply language</Text>
+      <SettingLabel name="globe" label="Reply language" />
       <Chips label="Reply language" options={languageOptions} value={value.replyLanguage} disabled={busy} onChange={replyLanguage => save({ replyLanguage })} />
-      <Text style={ui.label}>Tone</Text>
+      <SettingLabel name="message-circle" label="Tone" />
       <Chips label="Tone" options={toneOptions} value={value.replyTone} disabled={busy} onChange={replyTone => save({ replyTone })} />
       <Text style={ui.caption}>Applies to your next message, in both chats. Voice replies are never longer than medium.</Text>
     </View>}
     {usage && <View style={ui.card}>
-      <Text style={ui.label}>Used today</Text>
+      <SettingLabel name="bar-chart-2" label="Used today" />
       {([['AI replies', usage.chatCalls], ['Voice seconds', usage.voiceSeconds]] as const).map(([label, { used, limit }]) =>
         <View key={label} style={{ gap: 7 }}>
           <View style={ui.between}><Text style={ui.caption}>{label}</Text><Text style={ui.caption}>{used} of {limit}</Text></View>
@@ -78,7 +78,7 @@ function PasswordForm({ api, changed }: { api: Api; changed: () => void }) {
       onChangeText={set} secureTextEntry={!visible} autoCapitalize="none" autoCorrect={false} autoComplete={kind} />
   return <View style={ui.card}>
     <View style={ui.between}>
-      <Text style={ui.label}>Change password</Text>
+      <SettingLabel name="lock" label="Change password" />
       <Link label={visible ? 'Hide' : 'Show'} onPress={() => setVisible(!visible)} />
     </View>
     {field('Current password', current, setCurrent, 'current-password')}
@@ -102,11 +102,11 @@ export function Security({ api, back }: Screen) {
     <Header title="Password and devices" back={back} />
     <PasswordForm api={api} changed={load} />
     <View style={ui.card}>
-      <Text style={ui.label}>Signed-in devices</Text>
+      <SettingLabel name="smartphone" label="Signed-in devices" />
       <Text style={ui.caption}>Device names aren’t stored, so sign-ins are listed by time.</Text>
       <Notice text={error} />
       {!items && (busy ? <ActivityIndicator color={c.accent} /> : <Link label="Reload" onPress={load} />)}
-      {items?.map(item => <View key={item.id} style={[ui.between, { minHeight: 46 }]}>
+      {items?.map(item => <View key={item.id} style={[ui.between, { minHeight: 56, borderTopWidth: 1, borderColor: c.border, paddingTop: 10 }]}>
         <Text style={ui.text}>{item.current ? 'This device' : 'Other device'}{'\n'}<Text style={ui.caption}>Since {when(item.createdAt)}</Text></Text>
         {!item.current && <Link danger label="Sign out" disabled={busy} onPress={() => run(async () => { await api.endSignIn(item.id); await refresh() })} />}
       </View>)}

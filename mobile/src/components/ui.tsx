@@ -59,6 +59,17 @@ export function confirm(title: string, body: string, action: () => void, label =
 
 export type Icon = React.ComponentProps<typeof Feather>['name']
 
+export function RowIcon({ name }: { name: Icon }) {
+  return <View style={ui.iconBox}><Feather name={name} size={18} color={c.accent} /></View>
+}
+
+export function SettingLabel({ name, label }: { name: Icon; label: string }) {
+  return <View style={[ui.row, { flexShrink: 1 }]}>
+    <RowIcon name={name} />
+    <Text style={[ui.label, { flexShrink: 1 }]}>{label}</Text>
+  </View>
+}
+
 export function Header({ title, back, disabled }: { title: string; back: () => void; disabled?: boolean }) {
   return <View style={ui.row}>
     <Pressable accessibilityRole="button" accessibilityLabel="Back" disabled={disabled} onPress={back} style={ui.back}>
@@ -109,6 +120,8 @@ export function Menu({ title, items, close }: { title: string; items: MenuItem[]
 }
 
 export const ui = StyleSheet.create({
+  iconBox: { width: 36, height: 36, borderRadius: 12, backgroundColor: c.accentSoft,
+    alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   page: { padding: space.md, gap: 16, paddingBottom: 30 },
