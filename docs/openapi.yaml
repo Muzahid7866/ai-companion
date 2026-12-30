@@ -1142,7 +1142,7 @@ components:
         name: {type: string, maxLength: 80, description: No line breaks or control characters.}
         phone:
           type: string
-          pattern: '^(\+?[0-9 ()\-]{7,24})?$'
+          pattern: '^$|^(?=(?:\D*\d){7,15}\D*$)\+?[0-9 ()\-]{7,24}$'
           description: 7-15 digits, with an optional leading plus, spaces, parentheses and hyphens.
         city: {type: string, maxLength: 80, description: No line breaks or control characters.}
         language:
