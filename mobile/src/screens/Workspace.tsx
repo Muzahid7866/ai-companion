@@ -175,6 +175,9 @@ type ChatStart = { voice?: boolean; note?: Note; goal?: Goal }
 function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, start, agree }: Props & { start: ChatStart }) {
   const [history, setHistory] = useState<Message[]>([])
   const [outgoing, setOutgoing] = useState('')
+  const [arriving, setArriving] = useState('')
+  // One fact the AI thinks is worth keeping. Nothing is saved until the user taps Save.
+  const [suggestion, setSuggestion] = useState<{ text: string; saved?: boolean }>()
   const [refreshing, setRefreshing] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const draft = drafts[persona]
@@ -266,6 +269,7 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
   useEffect(() => { void load() }, [api, persona])
   function append(turn: Turn) {
     setHistory(items => [...items, turn.user, turn.assistant])
+    setSuggestion(turn.suggestion ? { text: turn.suggestion } : undefined)
     setNote(undefined)
     setGoal(undefined)
   }
@@ -318,7 +322,7 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
       </Pressable>
       <Link label="Clear chat" danger disabled={busy || !history.length}
         onPress={() => confirm('Clear ' + names[persona] + ' chat?', 'Saved notes and the other chat will stay.',
-          () => run(async () => { await api.clearChat(persona); setHistory([]); setOlder(false) }))} />
+          () => run(async () => { await api.clearChat(persona); setHistory([]); setSuggestion(undefined); setOlder(false) }))} />
     </View>}
     {note && <Pressable accessibilityRole="button" accessibilityLabel="Review attached note"
       onPress={() => Alert.alert('Next message to ' + names[persona], note.text, [
@@ -397,11 +401,28 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
           <Text style={s.caption}>You · Sending…</Text>
           <Text style={s.text}>{outgoing}</Text>
         </View>
-        <View style={s.row}>
+        {arriving ? <View style={[s.bubble, s.theirs, { paddingBottom: 10 }]}>
+          <Text style={[s.caption, { fontSize: 12 }]}>{names[persona]} · Writing…</Text>
+          <Text style={s.text}>{arriving}</Text>
+        </View> : <View style={s.row}>
           <ActivityIndicator color={c.accent} />
           <Text accessibilityLiveRegion="polite" style={s.caption}>Waiting for {names[persona]}…</Text>
-        </View>
+        </View>}
       </> : busy && !refreshing && <ActivityIndicator color={c.accent} />}
+      {suggestion && !outgoing && !searching && <View style={[s.card, { padding: 14, gap: 6 }]}>
+        <View style={s.row}>
+          <Feather name={suggestion.saved ? 'check' : 'bookmark'} size={16} color={c.accent} />
+          <Text accessibilityLiveRegion="polite" style={[s.bold, { flex: 1 }]}>{suggestion.saved ? 'Saved in Memory' : 'Remember this?'}</Text>
+        </View>
+        <Text style={s.text}>{suggestion.text}</Text>
+        {!suggestion.saved && <View style={[s.row, { justifyContent: 'flex-end', gap: 14 }]}>
+          <Link label="Not now" disabled={busy} onPress={() => setSuggestion(undefined)} />
+          <Link label="Save note" disabled={busy} onPress={() => run(async () => {
+            await api.addNote(suggestion.text)
+            setSuggestion({ ...suggestion, saved: true })
+          })} />
+        </View>}
+      </View>}
     </ScrollView>
     {menu && <Menu title={menu.text} close={() => setMenu(undefined)} items={[
       { label: 'Save as note', icon: 'bookmark', onPress: () => saveFromChat(menu.text) },
@@ -433,12 +454,13 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
           followLatest.current = true
           setOutgoing(value)
           try {
-            append(await api.chat(persona, value, note?.id, goal?.id))
+            setSuggestion(undefined)
+            append(await api.chat(persona, value, note?.id, goal?.id, piece => setArriving(shown => shown + piece)))
             edit({ key: persona, text: '', previous: draft })
           } catch (e) {
             if (e instanceof ApiError && e.status === 404) { setNote(undefined); setGoal(undefined) }
             throw e
-          } finally { setOutgoing('') }
+          } finally { setOutgoing(''); setArriving('') }
         })}>
         <Feather name="arrow-up" size={23} color={!loaded || busy || !length || length > 2000 ? c.muted : c.white} />
       </Pressable>

@@ -1,6 +1,8 @@
 ﻿// Loopback-only development fixture. Fictional accounts disappear on shutdown.
 import { durationSeconds, makeWorkspace, workspace } from './workspace.mts'
 import { createServer } from 'node:http'
+import { setTimeout as wait } from 'node:timers/promises'
+import type { Turn } from '../src/types/contract.ts'
 import { randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
 import { emailError, passwordError } from '../src/services/validation.ts'
 import { blankDetails, cleanDetails, validDetails, type Entry, type ProfileData } from '../src/services/profile.ts'
@@ -38,6 +40,16 @@ export function fixture(now = Date.now, fault = '', admin?: { email: string; pas
       send(status, { error: { code, message: code } })
     }
     const route = req.method + ' ' + req.url
+    /** Sends a finished turn word by word, one JSON object per line. */
+    async function sendTurn(status: number, body?: object) {
+      if (status !== 201 || !body) return send(status, body)
+      res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' })
+      for (const text of (body as Turn).assistant.text.split(/(?<= )/)) {
+        res.write(JSON.stringify({ type: 'text', text }) + '\n')
+        await wait(60)
+      }
+      res.end(JSON.stringify({ type: 'done', turn: body }) + '\n')
+    }
     try {
       const voice = route === 'POST /v1/voice'
       const limit = 5 * 1024 * 1024
@@ -180,7 +192,8 @@ export function fixture(now = Date.now, fault = '', admin?: { email: string; pas
         if (!matches(session.email, password)) return fail(403, 'WRONG_PASSWORD')
         accounts.delete(session.email)
         for (const [id, other] of sessions) if (other.email === session.email) sessions.delete(id)
-      } else return workspace(accounts.get(session.email)!.space, req.method!, new URL(req.url!, 'http://localhost'), data, duration, send, fail, fault)
+      } else return workspace(accounts.get(session.email)!.space, req.method!, new URL(req.url!, 'http://localhost'), data, duration,
+        route === 'POST /v1/chat/stream' ? sendTurn : send, fail, fault)
       send(204)
     } catch { fail(400, 'INVALID_INPUT') }
   })

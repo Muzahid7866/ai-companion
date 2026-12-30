@@ -60,7 +60,8 @@ const signIn: Check<SignIn> = (v): v is SignIn =>
 const copy: Check<Record<string, unknown>> = (v): v is Record<string, unknown> => record(v) && date(v.exportedAt)
 const turn: Check<Turn> = (v): v is Turn =>
   record(v) && message(v.user) && v.user.role === 'user' &&
-  message(v.assistant) && v.assistant.role === 'assistant' && v.user.id !== v.assistant.id
+  message(v.assistant) && v.assistant.role === 'assistant' && v.user.id !== v.assistant.id &&
+  (v.suggestion === undefined || text(v.suggestion))
 // The server may deliver a saved safety response as text when speech synthesis fails.
 const voiceReply: Check<VoiceReply> = (v): v is VoiceReply =>
   record(v) && (v.audioBase64 === '' || text(v.audioBase64)) && turn(v)
@@ -69,19 +70,60 @@ function list<T>(check: Check<T>): Check<Items<T>> {
   return (v): v is Items<T> => record(v) && Array.isArray(v.items) && v.items.every(check)
 }
 
+const statuses: Record<string, number> = { INVALID_INPUT: 400, UNAUTHORIZED: 401, NOT_FOUND: 404, LIMIT: 429, INTERNAL: 500, PROVIDER_DOWN: 503 }
+
+/** Reads one JSON object per line and returns the turn from the last one. A cut-off answer gives null. */
+async function readTurn(response: Response, onText: (text: string) => void): Promise<unknown> {
+  let last: unknown = null
+  function line(bytes: Uint8Array) {
+    const value: unknown = JSON.parse(new TextDecoder().decode(bytes))
+    if (!record(value)) return
+    if (value.type === 'text' && typeof value.text === 'string') onText(value.text)
+    else if (value.type === 'done') last = value.turn
+    else if (value.type === 'error') {
+      const code = record(value.error) && text(value.error.code) ? value.error.code : 'UNKNOWN'
+      throw new ApiError(statuses[code] ?? 500, code, 'Request failed')
+    }
+  }
+  const reader = response.body?.getReader()
+  if (!reader) return null
+  // Only whole lines are decoded, so a character split between two chunks stays intact.
+  let waiting = new Uint8Array(0)
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) return last
+      const joined = new Uint8Array(waiting.length + value.length)
+      joined.set(waiting)
+      joined.set(value, waiting.length)
+      let start = 0
+      for (let end = joined.indexOf(10); end >= 0; end = joined.indexOf(10, start)) {
+        if (end > start) line(joined.subarray(start, end))
+        start = end + 1
+      }
+      waiting = joined.slice(start)
+    }
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    return null
+  }
+}
+
 export function createApi(base: string, token: () => string | undefined, transport: typeof fetch = fetch, timeoutMs = 20000) {
   const origin = base.replace(/\/+$/, '')
   if (!/^(?:https:\/\/[a-z0-9.-]+|http:\/\/(?:localhost|127\.0\.0\.1|10\.0\.2\.2))(?::\d+)?$/i.test(origin)) {
     throw new Error('Use HTTPS or a local development origin without /v1.')
   }
 
-  async function request<T>(route: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', status: number, check: Check<T>, data?: unknown): Promise<T> {
+  async function request<T>(route: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', status: number, check: Check<T>, data?: unknown,
+    onText?: (text: string) => void): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json' }
     const auth = token()
     if (auth) headers.Authorization = 'Bearer ' + auth
     const multipart = data instanceof FormData
     if (data !== undefined && !multipart) headers['Content-Type'] = 'application/json'
     const controller = new AbortController()
+    let open = true
     async function send() {
       const response = await transport(origin + '/v1' + route, {
         method, headers, signal: controller.signal,
@@ -89,7 +131,9 @@ export function createApi(base: string, token: () => string | undefined, transpo
       })
       // A rejected session must be cleared even if the error body never arrives.
       if (response.status === 401) throw new ApiError(401, 'UNAUTHORIZED', 'Sign in again')
-      const body: unknown = response.status === 204 ? undefined : await response.json().catch(() => null)
+      const body: unknown = response.status === 204 ? undefined
+        : onText && response.ok ? await readTurn(response, piece => { if (open) onText(piece) })
+        : await response.json().catch(() => null)
       if (!response.ok) {
         const error = record(body) && record(body.error) ? body.error : {}
         throw new ApiError(response.status, text(error.code) ? error.code : 'UNKNOWN', 'Request failed')
@@ -108,7 +152,7 @@ export function createApi(base: string, token: () => string | undefined, transpo
       }, timeoutMs)
     })
     try { return await Promise.race([send(), deadline]) }
-    finally { clearTimeout(timer) }
+    finally { open = false; clearTimeout(timer) }
   }
 
   // Each signed-in client outlives its screens. Reopening a tab must not read
@@ -178,9 +222,19 @@ export function createApi(base: string, token: () => string | undefined, transpo
     deleteMessage: (persona: Persona, id: string) =>
       write(persona, () => request('/messages/' + encodeURIComponent(id), 'DELETE', 204, empty)),
     clearChat: (persona: Persona) => write(persona, () => request('/messages?persona=' + persona, 'DELETE', 204, empty)),
-    chat: (persona: Persona, text: string, memoryId?: string, goalId?: string) =>
-      write(persona, () => request('/chat', 'POST', 201, turn,
-        { persona, text, ...(memoryId ? { memoryId } : {}), ...(goalId ? { goalId } : {}) })),
+    /** With onText the reply also arrives piece by piece. The returned turn has the final text. */
+    chat: (persona: Persona, text: string, memoryId?: string, goalId?: string, onText?: (text: string) => void) =>
+      write(persona, async () => {
+        const data = { persona, text, ...(memoryId ? { memoryId } : {}), ...(goalId ? { goalId } : {}) }
+        if (onText) {
+          try { return await request('/chat/stream', 'POST', 200, turn, data, onText) }
+          catch (e) {
+            // With nothing attached, 404 only means a server older than contract 0.5. It has saved nothing.
+            if (!(e instanceof ApiError && e.status === 404) || memoryId || goalId) throw e
+          }
+        }
+        return request('/chat', 'POST', 201, turn, data)
+      }),
     voice: (persona: Persona, audio: AudioFile, memoryId?: string, goalId?: string) => {
       const form = new FormData()
       form.append('persona', persona)

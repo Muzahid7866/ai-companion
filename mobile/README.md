@@ -71,6 +71,10 @@ saved but sample replies are scripted. Use the fictional mood note `/support`
 to preview the support notice. No safety assessment runs in the fixture.
 Demo limits reset at UTC midnight (100 text calls and 600 voice seconds).
 
+Contract 0.5 replies appear word by word. Start a message with "Yaad rakhna" or
+"Remember" to see the offer to save a note; the mock backend does the same.
+Restart an older fixture to get both.
+
 ## Isolated profile and admin demo on Android
 
 Use fictional records only. The Companion Demo app uses its own Android ID

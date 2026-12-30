@@ -6,7 +6,8 @@ export type Feedback='up'|'down'|null;
 export type Message={id:string;role:Role;text:string;createdAt:string;starred?:boolean;feedback?:Feedback};
 export type FoundMessage=Message&{persona:Persona};
 export type MessagePage={items:Message[];hasMore?:boolean};
-export type Turn={user:Message;assistant:Message};
+/** suggestion is a note the app may offer to save. The server has not saved it. */
+export type Turn={user:Message;assistant:Message;suggestion?:string};
 export const categories=['general','personal','work','study','home','ideas'] as const;
 export type Category=typeof categories[number];
 export type Note={id:string;text:string;createdAt:string;category?:Category;pinned?:boolean};

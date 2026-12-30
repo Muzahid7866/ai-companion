@@ -119,6 +119,17 @@ test('mobile adapter with Express, PostgreSQL 16 and mock providers', async () =
       assert.deepEqual(await a.settings(), style)
       assert.ok((await a.usage()).chatCalls.used >= 4)
       assert.equal((await a.exportData()).goals.length, 1)
+
+      // Contract 0.5
+      const pieces = []
+      const live = await a.chat('companion', 'Remember that keys are upstairs', undefined, undefined, text => pieces.push(text))
+      assert.ok(pieces.length > 2)
+      assert.equal(pieces.join(''), live.assistant.text)
+      assert.equal(live.suggestion, 'keys are upstairs')
+      assert.deepEqual((await a.messages('companion')).items, [live.user, live.assistant])
+      await assert.rejects(down.chat('coach', 'Test', undefined, undefined, () => {}), failed(503))
+      await a.clearChat('companion')
+
       await a.deleteMood(today)
       await a.deleteGoal(goal.id)
       const third = await guest.login(email, password)

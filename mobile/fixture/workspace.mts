@@ -123,7 +123,7 @@ export function workspace(space: Space, method: string, url: URL, data: Record<s
     }
   }
   const voice = path === '/v1/voice'
-  if (method !== 'POST' || (!voice && path !== '/v1/chat')) return missing()
+  if (method !== 'POST' || (!voice && path !== '/v1/chat' && path !== '/v1/chat/stream')) return missing()
   if (voice && (!duration || duration > 30 || duration < 0)) return invalid()
   const prompt = voice ? '[Sample transcript] What should I focus on?' : data.text
   if (!keys('persona', 'memoryId', 'goalId', ...(voice ? [] : ['text'])) || !text(prompt, 2000)) return invalid()
@@ -154,5 +154,9 @@ export function workspace(space: Space, method: string, url: URL, data: Record<s
   const user = { starred: false, feedback: null, ...entry(prompt), role: 'user' as const }
   const assistant = { starred: false, feedback: null, ...entry(answer), role: 'assistant' as const }
   history.push(user, assistant)
-  send(201, { user, assistant, ...(voice ? { audioBase64: sample } : {}) })
+  // Same rule as the backend's mock: "Yaad rakhna ..." or "Remember ..." offers a note.
+  const fact = voice ? undefined : /^(?:yaad rakhna|remember)(?: ki| that)?[\s:,]+(.+)/i.exec(prompt)?.[1]
+  const known = fact && space.notes.some(n => n.text.toLowerCase().includes(fact.toLowerCase()))
+  const suggestion = fact && !known ? { suggestion: fact } : {}
+  send(201, { user, assistant, ...suggestion, ...(voice ? { audioBase64: sample } : {}) })
 }

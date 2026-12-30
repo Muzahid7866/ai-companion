@@ -13,11 +13,12 @@ const origin = process.env.EXPO_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, '') 
 const local = /^http:\/\/(?:localhost|127\.0\.0\.1|10\.0\.2\.2)(?::\d+)?$/i.test(origin)
 const configured = local || /^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(origin)
 const sendOnce: typeof fetch = async (url, options) => {
-  if (typeof url === 'string' && options?.body instanceof FormData) {
+  // React Native's own fetch can't send this form or hand over an answer while it is still arriving.
+  if (typeof url === 'string' && (options?.body instanceof FormData || url.endsWith('/chat/stream'))) {
     return expoFetch(url, {
-      method: options.method, headers: options.headers as Record<string, string>,
-      body: options.body, signal: options.signal ?? undefined,
-    })
+      method: options?.method, headers: options?.headers as Record<string, string>,
+      body: options?.body ?? undefined, signal: options?.signal ?? undefined,
+    }) as unknown as Promise<Response>
   }
   return fetch(url, options)
 }
