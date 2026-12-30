@@ -369,35 +369,33 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
           {!!label && <Text style={[s.caption, { textAlign: 'center' }]}>{label}</Text>}
           <View style={[s.bubble, mine ? s.mine : s.theirs]}>
           <View style={[s.between, { flexWrap: 'nowrap' }]}>
-            <Text style={[s.caption, mine && s.light]}>{mine ? 'You' : names[persona]} · {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
-            <View style={{ flexDirection: 'row' }}>
+            <Text style={[s.caption, { fontSize: 12 }]}>{mine ? 'You' : names[persona]} · {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+          </View>
+          <Text selectable style={s.text}>{item.text}</Text>
+          <View style={s.tools}>
               <Pressable accessibilityRole="button" accessibilityLabel={item.starred ? 'Remove star' : 'Star message'}
-                accessibilityState={{ selected: !!item.starred, disabled: busy }} disabled={busy} hitSlop={4}
+                accessibilityState={{ selected: !!item.starred, disabled: busy }} disabled={busy}
                 onPress={() => change(item, { starred: !item.starred })} style={s.messageAction}>
-                <Text style={{ fontSize: 19, color: mine ? c.white : c.accent }}>{item.starred ? '★' : '☆'}</Text>
+                <Text style={{ fontSize: 17, color: c.accent }}>{item.starred ? '★' : '☆'}</Text>
               </Pressable>
               <Pressable accessibilityRole="button" accessibilityLabel="Message options"
-                hitSlop={4} onPress={() => setMenu(item)} style={s.messageAction}>
-                <Feather name="more-horizontal" size={19} color={mine ? c.white : c.accent} />
+                onPress={() => setMenu(item)} style={s.messageAction}>
+                <Feather name="more-horizontal" size={17} color={c.muted} />
               </Pressable>
-            </View>
-          </View>
-          <Text selectable style={[s.text, mine && s.light]}>{item.text}</Text>
-          {!mine && <View style={{ flexDirection: 'row' }}>
-            {(['up', 'down'] as const).map(vote => <Pressable key={vote} accessibilityRole="button"
-              accessibilityLabel={vote === 'up' ? 'Good reply' : 'Bad reply'} disabled={busy} hitSlop={4} style={s.messageAction}
+            {!mine && (['up', 'down'] as const).map(vote => <Pressable key={vote} accessibilityRole="button"
+              accessibilityLabel={vote === 'up' ? 'Good reply' : 'Bad reply'} disabled={busy} style={s.messageAction}
               accessibilityState={{ selected: item.feedback === vote, disabled: busy }}
               onPress={() => change(item, { feedback: item.feedback === vote ? null : vote })}>
-              <Feather name={vote === 'up' ? 'thumbs-up' : 'thumbs-down'} size={16} color={item.feedback === vote ? c.accent : '#A3ABBD'} />
+              <Feather name={vote === 'up' ? 'thumbs-up' : 'thumbs-down'} size={15} color={item.feedback === vote ? c.accent : c.muted} />
             </Pressable>)}
-          </View>}
+          </View>
         </View>
         </View>
       })}
       {outgoing ? <>
-        <View style={[s.bubble, s.mine]}>
-          <Text style={[s.caption, s.light]}>You · Sending…</Text>
-          <Text style={[s.text, s.light]}>{outgoing}</Text>
+        <View style={[s.bubble, s.mine, { paddingBottom: 10 }]}>
+          <Text style={s.caption}>You · Sending…</Text>
+          <Text style={s.text}>{outgoing}</Text>
         </View>
         <View style={s.row}>
           <ActivityIndicator color={c.accent} />
@@ -572,7 +570,8 @@ export function Workspace(props: Props) {
 }
 
 const s = { ...ui, ...StyleSheet.create({
-  messageAction: { width: 38, height: 36, alignItems: 'center', justifyContent: 'center' },
+  tools: { flexDirection: 'row', alignSelf: 'flex-end', marginRight: -8 },
+  messageAction: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   latest: { alignSelf: 'center', flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: c.accentSoft,
     borderRadius: 22, paddingHorizontal: 14, minHeight: 44 },
   search: { backgroundColor: '#E9ECF4', paddingHorizontal: 14, borderRadius: 14 },
@@ -603,9 +602,9 @@ const s = { ...ui, ...StyleSheet.create({
   tab: { flex: 1, minHeight: 46, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   selected: { backgroundColor: c.accent },
   chat: { flex: 1, paddingHorizontal: 16, gap: 6, paddingBottom: 8 },
-  thread: { gap: 12, paddingVertical: 14 },
-  bubble: { maxWidth: '88%', borderRadius: 19, gap: 6, padding: 14 },
-  mine: { alignSelf: 'flex-end', backgroundColor: c.accent, borderBottomRightRadius: 4 },
+  thread: { gap: 8, paddingVertical: 14 },
+  bubble: { maxWidth: '92%', borderRadius: 18, gap: 3, paddingHorizontal: 12, paddingTop: 10 },
+  mine: { alignSelf: 'flex-end', backgroundColor: c.accentSoft, borderBottomRightRadius: 4 },
   theirs: { alignSelf: 'flex-start', backgroundColor: c.surface, borderBottomLeftRadius: 4 },
   light: { color: c.white },
 }) }
