@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, Image, Keyboard, RefreshControl, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Alert, Image, Keyboard, useWindowDimensions, RefreshControl, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native'
 import { colors as c } from '../theme/tokens'
 import { Chips, confirm, explain, Header, Link, Menu, Notice, ui, useTask } from '../components/ui'
 import { GoalProgress, Goals } from './Goals'
@@ -474,6 +474,7 @@ function Home({ api, drafts, persona, choose, navigate, startVoice, showPreviews
     return () => { current = false }
   }, [api, revision])
   const now = new Date()
+  const { width, fontScale } = useWindowDimensions()
   const greeting = now.getHours() < 12 ? 'Good morning' : now.getHours() < 17 ? 'Good afternoon' : 'Good evening'
   const latest = [...personas].sort((a,b) => (recent[b]?.createdAt ?? '').localeCompare(recent[a]?.createdAt ?? ''))
   return <ScrollView contentContainerStyle={s.home}
@@ -489,15 +490,14 @@ function Home({ api, drafts, persona, choose, navigate, startVoice, showPreviews
         <Text style={s.voiceLabel}>Voice note</Text>
         <Text style={{ color: '#C2CAEF', fontSize: 14 }}>{names[persona]} · 30 sec</Text>
       </View>
-      <View style={s.wave} accessible={false}>
-        {[9,18,30,15,43,64,29,48,22,14,32,10].map((height,i) =>
+      {width >= 360 && fontScale <= 1.2 && <View style={s.wave} accessible={false}>
+        {[9,18,30,15,31,46,21,36,22,14,32,10].map((height,i) =>
           <View key={i} style={{ height, width: 3, borderRadius: 3,
             backgroundColor: ['#55E2D3','#62C7FB','#8787FF','#B59BFF'][Math.floor(i / 3)] }} />)}
-      </View>
+      </View>}
       <View style={s.mic}><Feather name="mic" size={23} color={c.ink} /></View>
     </Pressable>
     {failed && <Notice text="Couldn’t refresh everything. Pull down to try again." />}
-    <MoodCard api={api} revision={revision} open={() => navigate('Mood')} />
     <View style={s.section}>
       <Text style={s.sectionTitle}>Conversations</Text>
       <View style={s.panel}>
@@ -521,12 +521,13 @@ function Home({ api, drafts, persona, choose, navigate, startVoice, showPreviews
         })}
       </View>
     </View>
+    <MoodCard api={api} revision={revision} open={() => navigate('Mood')} />
     {goals && <View style={s.section}>
       <View style={s.between}>
         <Text style={s.sectionTitle}>Goals</Text>
-        <Link label={goals.length ? 'See all' : 'Add a goal'} onPress={() => navigate('Goals')} />
+        <Link label={goals.length ? 'See all (' + goals.length + ')' : 'Add a goal'} onPress={() => navigate('Goals')} />
       </View>
-      {goals.slice(0, 2).map(goal => <Pressable key={goal.id} accessibilityRole="button" accessibilityLabel="Open goal"
+      {goals.slice(0, 1).map(goal => <Pressable key={goal.id} accessibilityRole="button" accessibilityLabel="Open goal"
         onPress={() => openGoal(goal)} style={({ pressed }) => [s.card, pressed && { opacity: .7 }]}>
         <Text numberOfLines={1} style={s.entryTitle}>{showPreviews ? goal.title : 'Goal'}</Text>
         <GoalProgress goal={goal} />
@@ -579,19 +580,19 @@ const s = { ...ui, ...StyleSheet.create({
     borderRadius: 26, borderWidth: 1, borderColor: c.border, alignItems: 'center' },
   message: { flex: 1, fontSize: 15, minHeight: 46, maxHeight: 100, color: c.ink, paddingVertical: 10 },
   control: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
-  home: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 26, gap: 20 },
-  section: { gap: 10 },
+  home: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 24, gap: 14 },
+  section: { gap: 6 },
   sectionTitle: { fontSize: 18, letterSpacing: -.4, fontWeight: '700', color: c.ink },
   panel: { borderRadius: 20, overflow: 'hidden', backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
-  entry: { flexDirection: 'row', padding: 15, gap: 12, alignItems: 'center' },
+  entry: { flexDirection: 'row', paddingVertical: 11, paddingHorizontal: 13, gap: 10, alignItems: 'center' },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border },
   avatar: { width: 44, height: 44, borderRadius: 15, justifyContent: 'center', alignItems: 'center' },
   details: { flex: 1, gap: 4 },
   entryTitle: { fontSize: 16, color: c.ink, fontWeight: '600', letterSpacing: -.25 },
   preview: { fontSize: 14, color: c.muted },
   small: { fontSize: 11, color: c.muted },
-  voiceTile: { backgroundColor: c.ink, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 18, minHeight: 110 },
-  voiceLabel: { fontSize: 21, fontWeight: '700', color: c.white, letterSpacing: -.5 },
+  voiceTile: { backgroundColor: c.ink, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10, minHeight: 78 },
+  voiceLabel: { fontSize: 18, fontWeight: '700', color: c.white, letterSpacing: -.5 },
   wave: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   mic: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#91F2E7', alignItems: 'center', justifyContent: 'center' },
 

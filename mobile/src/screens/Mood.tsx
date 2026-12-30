@@ -54,7 +54,7 @@ export function MoodCard({ api, open, revision }: { api: Api; open: () => void; 
     })
     return () => { active = false }
   }, [api, revision])
-  return <View style={ui.card}>
+  return <View style={[ui.card, { paddingVertical: 8, paddingHorizontal: 12, gap: 2 }]}>
     <View style={ui.between}>
       <Text style={s.cardTitle}>{current ? 'Today’s mood' : 'How are you feeling?'}</Text>
       <Link label={current ? 'Note & history' : 'History'} onPress={open} />
