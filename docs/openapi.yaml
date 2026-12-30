@@ -1,0 +1,1434 @@
+openapi: 3.1.0
+info:
+  title: Companion API
+  version: 0.4.0
+  summary: Machine-readable form of contract 0.4 (docs/api.md).
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  description: |
+    Describes contract 0.4 as the backend in `api/` implements it. `docs/api.md` stays the
+    source of truth: change both files in the same contract pull request.
+
+    ## Conventions
+    - JSON uses `camelCase`. IDs are UUIDs. Times are ISO 8601 in UTC and end in `Z`. Dates
+      are `YYYY-MM-DD`, from 2000-01-01 to 2100-12-31.
+    - Text is trimmed before it is checked and stored. Lengths count characters, so an emoji
+      such as 😀 is one. A NUL character is rejected.
+    - Unknown body fields and query parameters are rejected with 400 `INVALID_INPUT`. A
+      DELETE that lists no body here must not send one.
+    - Every PATCH needs at least one field. A field you leave out stays as it is.
+    - Clients should ignore response fields they don't know, so that a new field isn't a
+      breaking change.
+    - A JSON body can be up to 16 KB.
+
+    ## Sessions
+    - `POST /register` and `POST /login` return an opaque token. Send it as
+      `Authorization: Bearer <token>` on every other call.
+    - It lasts 24 hours and can't be refreshed. After `expiresAt`, sign in again.
+    - The server takes the owner from the session. The app never sends a user ID. Another
+      user's item answers 404, as if it didn't exist. So does a malformed ID in a path.
+
+    ## Errors
+    Every error has the `ErrorResponse` body. Branch on `error.code`, not on the message.
+
+    | Status | Code | Meaning |
+    |---|---|---|
+    | 400 | `INVALID_INPUT` | A field, query value, recording or body is invalid |
+    | 401 | `UNAUTHORIZED` | On `/login`: wrong email or password. Elsewhere: sign in again |
+    | 403 | `WRONG_PASSWORD` | Only on `DELETE /me` and `PUT /me/password`. The session stays valid |
+    | 404 | `NOT_FOUND` | The item or route doesn't exist |
+    | 409 | `EMAIL_TAKEN` | Only on `/register` |
+    | 413 | `TOO_LARGE` | JSON over 16 KB, or a recording over 5 MiB |
+    | 429 | `LIMIT` | Too many wrong passwords, the daily allowance is used up, or too many goals or steps |
+    | 500 | `INTERNAL` | Unexpected server failure |
+    | 503 | `PROVIDER_DOWN` | The AI or speech provider failed or timed out. Nothing was saved |
+
+    Don't retry a write automatically. Let the user choose.
+
+    ## Limits
+    - Wrong passwords: 5 attempts in 15 minutes. Sign-in counts per email and IP address.
+      `DELETE /me` and `PUT /me/password` share one count per user. A success clears it.
+    - Daily allowance per user, by UTC day: 100 AI replies (chat and voice together) and 300
+      seconds of voice. A call that ends in `PROVIDER_DOWN` isn't counted. Read the numbers
+      from `GET /usage`, because they are placeholders until client question 9 is answered.
+    - There is no `Retry-After` header. `GET /usage` gives `resetsAt`.
+
+    ## Crisis replies
+    When a message sounds like suicide or self-harm, the reply is a fixed helpline text
+    instead of an AI answer. A check-in note does the same through `support`. The app must
+    always show this text.
+
+    ## Not in this contract
+    Replies arrive whole (no streaming). Automatic memory, more personas, subscriptions and
+    email codes are Phase 2. The admin customer directory that the mobile code can call
+    (`/admin/customers`) waits for the client's written approval, so it answers 404.
+servers:
+  - url: http://127.0.0.1:3000/v1
+    description: Local server. For a USB phone, first run `adb reverse tcp:3000 tcp:3000`.
+  - url: http://10.0.2.2:3000/v1
+    description: Local server from the Android emulator
+security:
+  - session: []
+tags:
+  - name: Sign-in
+    description: Register, sign in, sign out and manage sessions
+  - name: Account
+    description: Profile, password, reply settings, usage, export and deletion
+  - name: Chat
+    description: Text and voice turns, and each persona's history
+  - name: Notes
+    description: Notes the user saves and deletes themselves
+  - name: Moods
+    description: One check-in a day. Never sent to the AI provider
+  - name: Goals
+    description: Goals and their steps
+
+paths:
+  /register:
+    post:
+      tags: [Sign-in]
+      operationId: register
+      summary: Create an account and sign in
+      security: []
+      requestBody: {$ref: '#/components/requestBodies/Credentials'}
+      responses:
+        '201': {$ref: '#/components/responses/SessionOpened'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '409':
+          description: The email already has an account.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+              example: {error: {code: EMAIL_TAKEN, message: This email is already registered}}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /login:
+    post:
+      tags: [Sign-in]
+      operationId: login
+      summary: Sign in
+      description: Other devices stay signed in.
+      security: []
+      requestBody: {$ref: '#/components/requestBodies/Credentials'}
+      responses:
+        '200': {$ref: '#/components/responses/SessionOpened'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401':
+          description: Wrong email or password. The answer doesn't say which.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+              example: {error: {code: UNAUTHORIZED, message: Email or password is incorrect}}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '429': {$ref: '#/components/responses/TooManyAttempts'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /session:
+    delete:
+      tags: [Sign-in]
+      operationId: logout
+      summary: Sign out of this session
+      responses:
+        '204': {description: Signed out. The token no longer works.}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /sessions:
+    get:
+      tags: [Sign-in]
+      operationId: listSessions
+      summary: List the active sessions, newest first
+      description: Device names are not stored.
+      responses:
+        '200':
+          description: The sessions, including this one.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SessionList'}
+              example:
+                items:
+                  - id: 5b0f6d1e-2a37-4c1b-9f0d-7c1a2b3d4e5f
+                    createdAt: '2026-12-29T09:27:00.000Z'
+                    expiresAt: '2026-12-30T09:27:00.000Z'
+                    current: true
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Internal'}
+    delete:
+      tags: [Sign-in]
+      operationId: endOtherSessions
+      summary: Sign out every other session
+      responses:
+        '204': {description: Done. This session stays signed in.}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /sessions/{id}:
+    delete:
+      tags: [Sign-in]
+      operationId: endSession
+      summary: Sign out one session
+      description: Using the current session's ID signs this device out.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204': {description: Signed out.}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/Internal'}
+
+  /me:
+    get:
+      tags: [Account]
+      operationId: getProfile
+      summary: Get the user's profile
+      responses:
+        '200': {$ref: '#/components/responses/ProfileReturned'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Internal'}
+    put:
+      tags: [Account]
+      operationId: saveProfile
+      summary: Save the user's details
+      description: Send all four fields. An empty name, phone or city clears it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Details'
+              unevaluatedProperties: false
+            example: {name: Sam, phone: +91 98765 43210, city: Pune, language: Hinglish}
+      responses:
+        '200': {$ref: '#/components/responses/ProfileReturned'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '500': {$ref: '#/components/responses/Internal'}
+    delete:
+      tags: [Account]
+      operationId: deleteAccount
+      summary: Delete the account with everything in it
+      description: Cannot be undone. Asks for the password again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              additionalProperties: false
+              properties:
+                password: {$ref: '#/components/schemas/Password'}
+            example: {password: correct-horse-battery}
+      responses:
+        '204': {description: Deleted.}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/WrongPassword'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '429': {$ref: '#/components/responses/TooManyAttempts'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /me/password:
+    put:
+      tags: [Account]
+      operationId: changePassword
+      summary: Change the password
+      description: Signs out every other device. The new password must differ from the current one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              additionalProperties: false
+              properties:
+                currentPassword: {$ref: '#/components/schemas/Password'}
+                newPassword: {$ref: '#/components/schemas/Password'}
+            example: {currentPassword: correct-horse-battery, newPassword: purple-kettle-orbit}
+      responses:
+        '204': {description: Changed. This session stays signed in.}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/WrongPassword'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '429': {$ref: '#/components/responses/TooManyAttempts'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /me/export:
+    get:
+      tags: [Account]
+      operationId: exportData
+      summary: Get a copy of everything the user wrote or received
+      responses:
+        '200':
+          description: The copy. Messages are oldest first and include both personas.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Export'}
+              example:
+                exportedAt: '2026-12-29T10:00:00.000Z'
+                profile:
+                  id: 7e57d004-2b97-4e7a-b45f-5387367791cd
+                  email: sam@example.com
+                  name: Sam
+                  phone: ''
+                  city: ''
+                  language: English
+                  createdAt: '2026-12-28T09:27:00.000Z'
+                  role: customer
+                settings: {replyLength: short, replyLanguage: auto, replyTone: balanced}
+                messages: []
+                notes: []
+                moods: []
+                goals: []
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /settings:
+    get:
+      tags: [Account]
+      operationId: getSettings
+      summary: Get the reply settings
+      responses:
+        '200': {$ref: '#/components/responses/SettingsReturned'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Internal'}
+    put:
+      tags: [Account]
+      operationId: saveSettings
+      summary: Save the reply settings
+      description: |
+        Send all three fields. They change how the AI is asked to answer, from the next
+        message on. They don't change the crisis reply.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Settings'
+              unevaluatedProperties: false
+            example: {replyLength: medium, replyLanguage: Hinglish, replyTone: gentle}
+      responses:
+        '200': {$ref: '#/components/responses/SettingsReturned'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /usage:
+    get:
+      tags: [Account]
+      operationId: getUsage
+      summary: Get today's use of the daily allowance
+      responses:
+        '200':
+          description: Use so far in the current UTC day.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Usage'}
+              example:
+                chatCalls: {used: 12, limit: 100}
+                voiceSeconds: {used: 45, limit: 300}
+                resetsAt: '2026-12-30T00:00:00.000Z'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Internal'}
+
+  /chat:
+    post:
+      tags: [Chat]
+      operationId: sendChat
+      summary: Send a message and get the reply
+      description: |
+        Waits for the whole reply. The server gives up on the provider after 15 seconds, so
+        use a client timeout of about 20. Both messages are saved together, and only after
+        the provider has answered.
+
+        The provider sees this persona's last 10 messages, the reply settings, and the note
+        and goal attached here. It sees no other notes or goals. Tell the user before the
+        first message, and mention goals before sending `goalId`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChatRequest'}
+            examples:
+              plain:
+                value: {persona: companion, text: Aaj ka din kaisa tha?}
+              with_note:
+                value:
+                  persona: companion
+                  text: Where are my keys?
+                  memoryId: 2b8e4f10-9c3d-4a5e-b6f7-8091a2b3c4d5
+      responses:
+        '201':
+          description: The saved turn.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Turn'}
+              example:
+                user:
+                  id: 4a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c01
+                  role: user
+                  text: Where are my keys?
+                  createdAt: '2026-12-29T09:30:00.000Z'
+                  starred: false
+                  feedback: null
+                assistant:
+                  id: 9d2e5b60-1f4c-4b7a-8a93-6c0d7e8f9a02
+                  role: assistant
+                  text: You saved that they are in the top drawer.
+                  createdAt: '2026-12-29T09:30:00.000Z'
+                  starred: false
+                  feedback: null
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '429': {$ref: '#/components/responses/DailyLimit'}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/ProviderDown'}
+  /voice:
+    post:
+      tags: [Chat]
+      operationId: sendVoice
+      summary: Send a recording and get a spoken reply
+      description: |
+        Transcribes, replies and speaks within the same 15 seconds as chat. `user.text` is
+        the transcript. The reply is at most medium length. Audio is never stored, so keep
+        the spoken reply in the app if the user can replay it.
+
+        `audioBase64` is empty only when the reply is the crisis text and speech failed. Show
+        the text without playback.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/VoiceRequest'}
+            encoding:
+              audio: {contentType: audio/mp4}
+      responses:
+        '201':
+          description: The saved turn and the spoken reply.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VoiceTurn'}
+              example:
+                user:
+                  id: 4a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c01
+                  role: user
+                  text: Help me plan my week.
+                  createdAt: '2026-12-29T09:30:00.000Z'
+                  starred: false
+                  feedback: null
+                assistant:
+                  id: 9d2e5b60-1f4c-4b7a-8a93-6c0d7e8f9a02
+                  role: assistant
+                  text: Let's start with your top three goals.
+                  createdAt: '2026-12-29T09:30:00.000Z'
+                  starred: false
+                  feedback: null
+                audioBase64: SUQzBAAAAAAA
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413':
+          description: The recording is over 5 MiB.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+              example: {error: {code: TOO_LARGE, message: The recording is over 5 MiB}}
+        '429': {$ref: '#/components/responses/DailyLimit'}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/ProviderDown'}
+  /messages:
+    get:
+      tags: [Chat]
+      operationId: listMessages
+      summary: Get a page of messages with a persona, oldest first
+      description: |
+        Returns the latest 50. For older ones, pass the ID of the first message you have as
+        `before`, and repeat while `hasMore` is true. If that message was deleted, the answer
+        is 404: load the latest page again.
+      parameters:
+        - $ref: '#/components/parameters/Persona'
+        - name: before
+          in: query
+          description: Return the 50 messages just before this message ID.
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: One page. `items` is empty for a new chat.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MessagePage'}
+              example:
+                items:
+                  - id: 4a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c01
+                    role: user
+                    text: Aaj ka din kaisa tha?
+                    createdAt: '2026-12-29T09:30:00.000Z'
+                    starred: false
+                    feedback: null
+                  - id: 9d2e5b60-1f4c-4b7a-8a93-6c0d7e8f9a02
+                    role: assistant
+                    text: Bahut accha! Aap batao?
+                    createdAt: '2026-12-29T09:30:00.000Z'
+                    starred: true
+                    feedback: up
+                hasMore: false
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/Internal'}
+    delete:
+      tags: [Chat]
+      operationId: clearMessages
+      summary: Delete the whole chat with a persona
+      description: Cannot be undone. Notes, goals and the other persona's chat are kept.
+      parameters:
+        - $ref: '#/components/parameters/Persona'
+      responses:
+        '204': {description: Deleted. Also returned when the chat was already empty.}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /messages/search:
+    get:
+      tags: [Chat]
+      operationId: searchMessages
+      summary: Search messages or list starred ones, newest first
+      description: |
+        Send `q`, `starred=true`, or both. Returns at most 50 matches, and there are no more
+        pages.
+      parameters:
+        - name: q
+          in: query
+          description: Text to find anywhere in a message, ignoring case. Must not be blank.
+          schema: {type: string, minLength: 1, maxLength: 200}
+        - name: starred
+          in: query
+          description: The only accepted value is `true`.
+          schema: {type: string, const: 'true'}
+        - name: persona
+          in: query
+          description: Leave it out to search both chats.
+          schema: {$ref: '#/components/schemas/Persona'}
+      responses:
+        '200':
+          description: The matches.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FoundMessageList'}
+              example:
+                items:
+                  - id: 9d2e5b60-1f4c-4b7a-8a93-6c0d7e8f9a02
+                    role: assistant
+                    text: Bahut accha! Aap batao?
+                    createdAt: '2026-12-29T09:30:00.000Z'
+                    starred: true
+                    feedback: up
+                    persona: companion
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /messages/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [Chat]
+      operationId: updateMessage
+      summary: Star a message or rate a reply
+      description: |
+        Only assistant messages can get feedback. On a user message it returns 400. Feedback
+        is never sent to the AI provider.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                starred: {type: boolean}
+                feedback: {$ref: '#/components/schemas/Feedback'}
+            example: {starred: true}
+      responses:
+        '200':
+          description: The changed message.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Message'}
+              example:
+                id: 9d2e5b60-1f4c-4b7a-8a93-6c0d7e8f9a02
+                role: assistant
+                text: Bahut accha! Aap batao?
+                createdAt: '2026-12-29T09:30:00.000Z'
+                starred: true
+                feedback: null
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '500': {$ref: '#/components/responses/Internal'}
+    delete:
+      tags: [Chat]
+      operationId: deleteMessage
+      summary: Delete one message
+      description: The other message of the turn is kept.
+      responses:
+        '204': {description: Deleted.}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/Internal'}
+
+  /memories:
+    get:
+      tags: [Notes]
+      operationId: listNotes
+      summary: List or search notes, pinned first, then newest first
+      parameters:
+        - name: q
+          in: query
+          description: |
+            Text to find anywhere in a note, ignoring case. `%` and `_` are ordinary
+            characters. Blank lists every note.
+          schema: {type: string, maxLength: 500}
+        - name: category
+          in: query
+          schema: {$ref: '#/components/schemas/Category'}
+      responses:
+        '200':
+          description: Every match.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NoteList'}
+              example:
+                items:
+                  - id: 2b8e4f10-9c3d-4a5e-b6f7-8091a2b3c4d5
+                    text: Keys in the top drawer
+                    createdAt: '2026-12-29T09:28:00.000Z'
+                    category: home
+                    pinned: true
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Internal'}
+    post:
+      tags: [Notes]
+      operationId: saveNote
+      summary: Save a note
+      description: Both personas can use it. Saving the same text twice makes two notes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              additionalProperties: false
+              properties:
+                text: {$ref: '#/components/schemas/NoteText'}
+                category:
+                  $ref: '#/components/schemas/Category'
+                  default: general
+                pinned: {type: boolean, default: false}
+            example: {text: Keys in the top drawer, category: home}
+      responses:
+        '201': {$ref: '#/components/responses/NoteReturned'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /memories/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [Notes]
+      operationId: updateNote
+      summary: Edit, sort or pin a note
+      description: Copies already mentioned in a chat keep the old wording.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                text: {$ref: '#/components/schemas/NoteText'}
+                category: {$ref: '#/components/schemas/Category'}
+                pinned: {type: boolean}
+            example: {pinned: true}
+      responses:
+        '200': {$ref: '#/components/responses/NoteReturned'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '500': {$ref: '#/components/responses/Internal'}
+    delete:
+      tags: [Notes]
+      operationId: deleteNote
+      summary: Delete a note
+      description: Copies already mentioned in a chat stay there.
+      responses:
+        '204': {description: Deleted.}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/Internal'}
+
+  /moods:
+    get:
+      tags: [Moods]
+      operationId: listMoods
+      summary: List check-ins in a range, newest first
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: First day.
+          schema: {type: string, format: date}
+        - name: to
+          in: query
+          required: true
+          description: Last day, included. Not before `from`, and at most 366 days after it.
+          schema: {type: string, format: date}
+      responses:
+        '200':
+          description: The check-ins. Days without one are left out.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MoodList'}
+              example:
+                items:
+                  - {day: '2026-12-29', mood: 4, note: Accha din, updatedAt: '2026-12-29T15:00:00.000Z'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /moods/summary:
+    get:
+      tags: [Moods]
+      operationId: getMoodSummary
+      summary: Get the streak and averages
+      parameters:
+        - name: day
+          in: query
+          required: true
+          description: Today, by the user's local date.
+          schema: {type: string, format: date}
+      responses:
+        '200':
+          description: The summary up to that day.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MoodSummary'}
+              example:
+                day: '2026-12-29'
+                streak: 3
+                total: 12
+                average7: 3.7
+                average30: 3.4
+                counts30: [0, 2, 4, 5, 1]
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /moods/{day}:
+    parameters:
+      - name: day
+        in: path
+        required: true
+        description: The user's local date.
+        schema: {type: string, format: date}
+    put:
+      tags: [Moods]
+      operationId: saveMood
+      summary: Save the check-in for a day
+      description: |
+        Replaces an earlier one for that day, including its note. The day can be up to 30 days
+        back and one day ahead of the UTC date.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mood]
+              additionalProperties: false
+              properties:
+                mood: {$ref: '#/components/schemas/MoodValue'}
+                note: {type: string, maxLength: 1000, default: ''}
+            example: {mood: 4, note: Accha din}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SavedMood'}
+              example:
+                entry: {day: '2026-12-29', mood: 4, note: Accha din, updatedAt: '2026-12-29T15:00:00.000Z'}
+                support: null
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '500': {$ref: '#/components/responses/Internal'}
+    delete:
+      tags: [Moods]
+      operationId: deleteMood
+      summary: Delete the check-in for a day
+      responses:
+        '204': {description: Deleted.}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/Internal'}
+
+  /goals:
+    get:
+      tags: [Goals]
+      operationId: listGoals
+      summary: List goals, active first, then newest first
+      parameters:
+        - name: status
+          in: query
+          description: Leave it out for every goal.
+          schema: {$ref: '#/components/schemas/GoalStatus'}
+      responses:
+        '200':
+          description: Every match.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GoalList'}
+              example:
+                items:
+                  - id: c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f
+                    title: Run 5 km
+                    details: ''
+                    status: active
+                    targetDate: '2027-03-01'
+                    createdAt: '2026-12-29T09:00:00.000Z'
+                    completedAt: null
+                    steps:
+                      - {id: d4c3b2a1-6f5e-4d8c-9b7a-1f2e3d4c5b6a, text: Buy shoes, done: true}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Internal'}
+    post:
+      tags: [Goals]
+      operationId: createGoal
+      summary: Create a goal
+      description: A user can keep 100 goals, counting done and archived ones.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              additionalProperties: false
+              properties:
+                title: {$ref: '#/components/schemas/GoalTitle'}
+                details: {type: string, maxLength: 500, default: ''}
+                targetDate:
+                  $ref: '#/components/schemas/TargetDate'
+                  default: null
+                steps:
+                  type: array
+                  maxItems: 20
+                  default: []
+                  items: {$ref: '#/components/schemas/StepText'}
+            example: {title: Run 5 km, targetDate: '2027-03-01', steps: [Buy shoes, Run 1 km]}
+      responses:
+        '201': {$ref: '#/components/responses/GoalReturned'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '429': {$ref: '#/components/responses/TooManyItems'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /goals/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [Goals]
+      operationId: updateGoal
+      summary: Edit a goal or change its status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                title: {$ref: '#/components/schemas/GoalTitle'}
+                details: {type: string, maxLength: 500}
+                targetDate: {$ref: '#/components/schemas/TargetDate'}
+                status: {$ref: '#/components/schemas/GoalStatus'}
+            example: {status: active}
+      responses:
+        '200': {$ref: '#/components/responses/GoalReturned'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '500': {$ref: '#/components/responses/Internal'}
+    delete:
+      tags: [Goals]
+      operationId: deleteGoal
+      summary: Delete a goal and its steps
+      responses:
+        '204': {description: Deleted.}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /goals/{id}/steps:
+    post:
+      tags: [Goals]
+      operationId: addStep
+      summary: Add a step to a goal
+      description: A goal can have 20 steps.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              additionalProperties: false
+              properties:
+                text: {$ref: '#/components/schemas/StepText'}
+            example: {text: Run 1 km}
+      responses:
+        '201': {$ref: '#/components/responses/GoalReturned'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '429': {$ref: '#/components/responses/TooManyItems'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /goals/{id}/steps/{stepId}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: stepId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    patch:
+      tags: [Goals]
+      operationId: updateStep
+      summary: Edit a step or tick it off
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                text: {$ref: '#/components/schemas/StepText'}
+                done: {type: boolean}
+            example: {done: true}
+      responses:
+        '200': {$ref: '#/components/responses/GoalReturned'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '500': {$ref: '#/components/responses/Internal'}
+    delete:
+      tags: [Goals]
+      operationId: deleteStep
+      summary: Delete a step
+      description: Unlike the other deletes, this returns 200 with the goal.
+      responses:
+        '200': {$ref: '#/components/responses/GoalReturned'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/Internal'}
+
+components:
+  securitySchemes:
+    session:
+      type: http
+      scheme: bearer
+      description: The `token` from `/register` or `/login`.
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    Persona:
+      name: persona
+      in: query
+      required: true
+      schema: {$ref: '#/components/schemas/Persona'}
+
+  requestBodies:
+    Credentials:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Credentials'}
+          example: {email: sam@example.com, password: correct-horse-battery}
+
+  responses:
+    SessionOpened:
+      description: Signed in.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Session'}
+          example:
+            token: q3Zt0yWl8mJr5VbXn2KcE7uHs9PaDf4GiTo1RwYvLxk
+            expiresAt: '2026-12-30T09:27:00.000Z'
+    ProfileReturned:
+      description: The profile.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Profile'}
+          example:
+            id: 7e57d004-2b97-4e7a-b45f-5387367791cd
+            email: sam@example.com
+            name: Sam
+            phone: +91 98765 43210
+            city: Pune
+            language: Hinglish
+            createdAt: '2026-12-28T09:27:00.000Z'
+            role: customer
+    SettingsReturned:
+      description: The settings.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Settings'}
+          example: {replyLength: short, replyLanguage: auto, replyTone: balanced}
+    NoteReturned:
+      description: The note.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Note'}
+          example:
+            id: 2b8e4f10-9c3d-4a5e-b6f7-8091a2b3c4d5
+            text: Keys in the top drawer
+            createdAt: '2026-12-29T09:28:00.000Z'
+            category: home
+            pinned: false
+    GoalReturned:
+      description: The whole goal, with all its steps.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Goal'}
+          example:
+            id: c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f
+            title: Run 5 km
+            details: ''
+            status: active
+            targetDate: '2027-03-01'
+            createdAt: '2026-12-29T09:00:00.000Z'
+            completedAt: null
+            steps:
+              - {id: d4c3b2a1-6f5e-4d8c-9b7a-1f2e3d4c5b6a, text: Buy shoes, done: true}
+              - {id: e5d4c3b2-7a6f-4e9d-8c8b-2a3f4e5d6c7b, text: Run 1 km, done: false}
+    InvalidInput:
+      description: Something in the request is invalid.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+          example: {error: {code: INVALID_INPUT, message: Check the submitted fields}}
+    Unauthorized:
+      description: The token is missing, expired or revoked. Clear it and show sign-in.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+          example: {error: {code: UNAUTHORIZED, message: Sign in again}}
+    WrongPassword:
+      description: The password is wrong. Nothing changed and the user stays signed in.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+          example: {error: {code: WRONG_PASSWORD, message: Password is incorrect}}
+    NotFound:
+      description: An item named in the request doesn't exist or belongs to someone else.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+          example: {error: {code: NOT_FOUND, message: Note not found}}
+    TooLarge:
+      description: The JSON body is over 16 KB.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+          example: {error: {code: TOO_LARGE, message: Request is too large}}
+    TooManyAttempts:
+      description: Too many wrong passwords. Try again after up to 15 minutes.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+          example: {error: {code: LIMIT, message: Too many attempts. Try again later}}
+    DailyLimit:
+      description: Today's allowance is used up. It resets at 00:00 UTC.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+          example: {error: {code: LIMIT, message: Daily limit reached. Please try again tomorrow}}
+    TooManyItems:
+      description: The user already has 100 goals, or the goal already has 20 steps.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+          example: {error: {code: LIMIT, message: You can keep up to 100 goals}}
+    ProviderDown:
+      description: The AI or speech provider failed or timed out. Nothing was saved.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+          example: {error: {code: PROVIDER_DOWN, message: The assistant is not available right now. Please try again}}
+    Internal:
+      description: Unexpected server failure.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+          example: {error: {code: INTERNAL, message: Something went wrong. Please try again}}
+
+  schemas:
+    Persona:
+      type: string
+      enum: [companion, coach]
+      description: Each persona has its own chat. Notes and goals are shared.
+    Password:
+      type: string
+      minLength: 12
+      maxLength: 128
+      description: No spaces at the start or end.
+    Credentials:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email: {type: string, format: email, maxLength: 254, description: Stored in lower case.}
+        password: {$ref: '#/components/schemas/Password'}
+    Session:
+      type: object
+      required: [token, expiresAt]
+      properties:
+        token: {type: string}
+        expiresAt: {type: string, format: date-time}
+    SessionInfo:
+      type: object
+      required: [id, createdAt, expiresAt, current]
+      properties:
+        id: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+        current: {type: boolean, description: True for the session making this call.}
+    SessionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/SessionInfo'}
+    Details:
+      type: object
+      required: [name, phone, city, language]
+      properties:
+        name: {type: string, maxLength: 80, description: No line breaks or control characters.}
+        phone:
+          type: string
+          pattern: '^$|^(?=(?:\D*\d){7,15}\D*$)\+?[0-9 ()\-]{7,24}$'
+          description: 7-15 digits, with an optional leading plus, spaces, parentheses and hyphens.
+        city: {type: string, maxLength: 80, description: No line breaks or control characters.}
+        language:
+          type: string
+          enum: [English, Hindi, Hinglish]
+          description: Only a stored preference. `Settings.replyLanguage` changes the replies.
+    Profile:
+      allOf:
+        - $ref: '#/components/schemas/Details'
+        - type: object
+          required: [id, email, createdAt, role]
+          properties:
+            id: {type: string, format: uuid}
+            email: {type: string, format: email}
+            createdAt: {type: string, format: date-time}
+            role: {type: string, const: customer}
+    Settings:
+      type: object
+      required: [replyLength, replyLanguage, replyTone]
+      properties:
+        replyLength: {type: string, enum: [short, medium, long], description: Starts as `short`.}
+        replyLanguage:
+          type: string
+          enum: [auto, English, Hindi, Hinglish]
+          description: Starts as `auto`, which follows the user's message.
+        replyTone: {type: string, enum: [gentle, balanced, direct], description: Starts as `balanced`.}
+    Allowance:
+      type: object
+      required: [used, limit]
+      properties:
+        used: {type: integer, minimum: 0}
+        limit: {type: integer, minimum: 0}
+    Usage:
+      type: object
+      required: [chatCalls, voiceSeconds, resetsAt]
+      properties:
+        chatCalls:
+          $ref: '#/components/schemas/Allowance'
+          description: AI replies, from chat and voice.
+        voiceSeconds:
+          $ref: '#/components/schemas/Allowance'
+          description: Length of the recordings sent, each rounded up to a full second.
+        resetsAt: {type: string, format: date-time}
+    Export:
+      type: object
+      required: [exportedAt, profile, settings, messages, notes, moods, goals]
+      properties:
+        exportedAt: {type: string, format: date-time}
+        profile: {$ref: '#/components/schemas/Profile'}
+        settings: {$ref: '#/components/schemas/Settings'}
+        messages:
+          type: array
+          items: {$ref: '#/components/schemas/FoundMessage'}
+        notes:
+          type: array
+          items: {$ref: '#/components/schemas/Note'}
+        moods:
+          type: array
+          items: {$ref: '#/components/schemas/Mood'}
+        goals:
+          type: array
+          items: {$ref: '#/components/schemas/Goal'}
+
+    ChatRequest:
+      type: object
+      required: [persona, text]
+      additionalProperties: false
+      properties:
+        persona: {$ref: '#/components/schemas/Persona'}
+        text: {type: string, minLength: 1, maxLength: 2000, description: Must not be blank.}
+        memoryId: {type: string, format: uuid, description: A note to include with this message only.}
+        goalId: {type: string, format: uuid, description: A goal to include with this message only.}
+    VoiceRequest:
+      type: object
+      required: [persona, audio]
+      additionalProperties: false
+      properties:
+        persona: {$ref: '#/components/schemas/Persona'}
+        memoryId: {type: string, format: uuid, description: A note to include with this recording only.}
+        goalId: {type: string, format: uuid, description: A goal to include with this recording only.}
+        audio:
+          type: string
+          contentMediaType: audio/mp4
+          description: One audio/mp4 file, up to 5 MiB and 30 seconds.
+    Feedback:
+      type: [string, 'null']
+      enum: [up, down, null]
+    Message:
+      type: object
+      required: [id, role, text, createdAt, starred, feedback]
+      properties:
+        id: {type: string, format: uuid}
+        role: {type: string, enum: [user, assistant]}
+        text: {type: string}
+        createdAt:
+          type: string
+          format: date-time
+          description: Both messages of a turn can have the same time. Keep the server's order.
+        starred: {type: boolean}
+        feedback: {$ref: '#/components/schemas/Feedback'}
+    MessagePage:
+      type: object
+      required: [items, hasMore]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/Message'}
+        hasMore: {type: boolean, description: True when there are older messages.}
+    FoundMessage:
+      allOf:
+        - $ref: '#/components/schemas/Message'
+        - type: object
+          required: [persona]
+          properties:
+            persona: {$ref: '#/components/schemas/Persona'}
+    FoundMessageList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/FoundMessage'}
+    Turn:
+      type: object
+      required: [user, assistant]
+      properties:
+        user: {$ref: '#/components/schemas/Message'}
+        assistant: {$ref: '#/components/schemas/Message'}
+    VoiceTurn:
+      allOf:
+        - $ref: '#/components/schemas/Turn'
+        - type: object
+          required: [audioBase64]
+          properties:
+            audioBase64:
+              type: string
+              contentEncoding: base64
+              contentMediaType: audio/mpeg
+              description: An MP3, or empty for a crisis reply without speech.
+
+    NoteText:
+      type: string
+      minLength: 1
+      maxLength: 500
+      description: Must not be blank.
+    Category:
+      type: string
+      enum: [general, personal, work, study, home, ideas]
+    Note:
+      type: object
+      required: [id, text, createdAt, category, pinned]
+      properties:
+        id: {type: string, format: uuid}
+        text: {$ref: '#/components/schemas/NoteText'}
+        createdAt: {type: string, format: date-time}
+        category: {$ref: '#/components/schemas/Category'}
+        pinned: {type: boolean}
+    NoteList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Note'}
+
+    MoodValue:
+      type: integer
+      minimum: 1
+      maximum: 5
+      description: From 1 (very bad) to 5 (very good).
+    Mood:
+      type: object
+      required: [day, mood, note, updatedAt]
+      properties:
+        day: {type: string, format: date}
+        mood: {$ref: '#/components/schemas/MoodValue'}
+        note: {type: string, maxLength: 1000}
+        updatedAt: {type: string, format: date-time}
+    MoodList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Mood'}
+    SavedMood:
+      type: object
+      required: [entry, support]
+      properties:
+        entry: {$ref: '#/components/schemas/Mood'}
+        support:
+          type: [string, 'null']
+          description: Helpline text when the note sounds like suicide or self-harm. The app must show it.
+    MoodSummary:
+      type: object
+      required: [day, streak, total, average7, average30, counts30]
+      properties:
+        day: {type: string, format: date}
+        streak:
+          type: integer
+          minimum: 0
+          description: Days in a row up to `day`, or up to the day before when `day` has no check-in.
+        total: {type: integer, minimum: 0, description: All check-ins up to `day`.}
+        average7:
+          type: [number, 'null']
+          description: Average of the last 7 days, to one decimal. Null without check-ins.
+        average30:
+          type: [number, 'null']
+          description: The same for the last 30 days.
+        counts30:
+          type: array
+          minItems: 5
+          maxItems: 5
+          description: How often each mood was chosen in the last 30 days, from mood 1 to mood 5.
+          items: {type: integer, minimum: 0}
+
+    GoalStatus:
+      type: string
+      enum: [active, done, archived]
+    GoalTitle:
+      type: string
+      minLength: 1
+      maxLength: 120
+      description: Must not be blank.
+    TargetDate:
+      type: [string, 'null']
+      format: date
+      description: Null for no date. There are no reminders.
+    StepText:
+      type: string
+      minLength: 1
+      maxLength: 200
+      description: Must not be blank.
+    Step:
+      type: object
+      required: [id, text, done]
+      properties:
+        id: {type: string, format: uuid}
+        text: {$ref: '#/components/schemas/StepText'}
+        done: {type: boolean}
+    Goal:
+      type: object
+      required: [id, title, details, status, targetDate, createdAt, completedAt, steps]
+      properties:
+        id: {type: string, format: uuid}
+        title: {$ref: '#/components/schemas/GoalTitle'}
+        details: {type: string, maxLength: 500}
+        status: {$ref: '#/components/schemas/GoalStatus'}
+        targetDate: {$ref: '#/components/schemas/TargetDate'}
+        createdAt: {type: string, format: date-time}
+        completedAt:
+          type: [string, 'null']
+          format: date-time
+          description: Set while the status is `done`.
+        steps:
+          type: array
+          maxItems: 20
+          items: {$ref: '#/components/schemas/Step'}
+    GoalList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Goal'}
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum:
+                - INVALID_INPUT
+                - UNAUTHORIZED
+                - WRONG_PASSWORD
+                - NOT_FOUND
+                - EMAIL_TAKEN
+                - TOO_LARGE
+                - LIMIT
+                - INTERNAL
+                - PROVIDER_DOWN
+            message: {type: string, description: Plain English. Safe to show to the user.}

@@ -11,6 +11,7 @@ Read only the files for your task; there is no need to scan the whole project.
 | Need | File |
 |---|---|
 | API paths, fields, error codes | `docs/api.md` |
+| The same contract as OpenAPI, for types and mocks | `docs/openapi.yaml`, guide in `docs/openapi-guide.md` |
 | Routes and middleware | `api/src/app.ts`, `api/src/routes/`, `api/src/middleware/` |
 | Chat and voice flow, deadline, limits | `api/src/services/chat.ts`, `api/src/db/usage.ts` |
 | Moods, goals, settings, export | `api/src/services/moods.ts`, `goals.ts`, `account.ts` in the same folder |
@@ -27,7 +28,7 @@ Read only the files for your task; there is no need to scan the whole project.
 Checks: `npm run typecheck` and `npm test` in `api/` and in `mobile/`; `npm run test:backend` in `mobile/` runs the app's client against the real API code.
 
 ## Decisions
-- **Contract:** `docs/api.md` is the source of truth. Muzahid chose this Phase 1 contract on 28 Dec over a larger MVP draft (OTP login, automatic memory, streaming, subscriptions), which is now Phase 2. Current version: **0.4**.
+- **Contract:** `docs/api.md` is the source of truth. Muzahid chose this Phase 1 contract on 28 Dec over a larger MVP draft (OTP login, automatic memory, streaming, subscriptions), which is now Phase 2. Current version: **0.4**. `docs/openapi.yaml` describes the same contract, so change both files together.
 - **Contract 0.2 changes (merged in PR #1):** `DELETE /v1/me` with a wrong password returns `403 WRONG_PASSWORD` and the session stays valid. Unexpected server failures return `500 INTERNAL`. `503 PROVIDER_DOWN` is only for AI and speech providers.
 - **Contract 0.3 (29 Dec, approved by Muzahid):** `GET /v1/me` and `PUT /v1/me` for name, phone, city and language. The admin directory is held until the client approves it in writing.
 - **Contract 0.4 (29 Dec, features chosen by Claude at Muzahid's request):** mood check-ins, goals, note edit/pin/category, message paging/search/star/feedback, reply settings, usage, export, password change and session list. Backend first; Codex builds the screens. These go beyond the client's Phase 1 estimate, so agree cost and timeline in writing before promising them. Moods never go to the AI; a goal goes only when the user attaches it, and the AI notice in the app must mention goals before `goalId` is used.
