@@ -5,7 +5,7 @@ import { Action } from '../components/Action'
 import { confirm, Header, Link, Notice, ui, useTask } from '../components/ui'
 import { useBack } from '../hooks/useBack'
 import type { createApi } from '../services/api'
-import { dayName, faces, localDay, recentDays, shiftDay } from '../services/moods'
+import { dayDate, dayName, faces, localDay, recentDays, shiftDay } from '../services/moods'
 import type { Mood as Entry, MoodSummary } from '../types/contract'
 import { colors as c } from '../theme/tokens'
 
@@ -17,7 +17,7 @@ export function Faces({ value, onChange, disabled }: { value?: number; onChange:
     {faces.map(face => <Pressable key={face.mood} accessibilityRole="radio" accessibilityLabel={face.label}
       accessibilityState={{ checked: value === face.mood, disabled }} disabled={disabled} onPress={() => onChange(face.mood)}
       style={[s.face, value === face.mood && s.chosen, disabled && { opacity: .5 }]}>
-      <Text style={{ fontSize: 28 }}>{face.icon}</Text>
+      <Text style={{ fontSize: 25 }}>{face.icon}</Text>
       <Text style={[s.faceText, value === face.mood && { color: c.accent, fontWeight: '700' }]}>{face.label}</Text>
     </Pressable>)}
   </View>
@@ -108,20 +108,23 @@ export function Mood({ api, back }: { api: Api; back: () => void }) {
     if (unsaved) confirm('Discard this change?', 'Your check-in for ' + dayName(day, today) + ' isn’t saved yet.', go, 'Discard')
     else go()
   }
+  const strip = React.useRef<ScrollView>(null)
   const highest = Math.max(1, ...(summary?.counts30 ?? []))
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ui.page}>
     <Header title="Mood" back={leave} disabled={busy} />
     {!!support && <Support text={support} close={() => setSupport('')} />}
     {moods && <>
-      <View style={s.strip}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.strip}
+        onContentSizeChange={(_, height) => { if (height) strip.current?.scrollToEnd({ animated: false }) }} ref={strip}>
         {recentDays(moods, today, 7).map(item => <Pressable key={item.day} accessibilityRole="button"
           accessibilityLabel={dayName(item.day, today) + ', ' + (faces.find(f => f.mood === item.entry?.mood)?.label ?? 'no check-in')}
           accessibilityState={{ selected: item.day === day }} disabled={busy} onPress={() => pick(item.day)}
           style={[s.day, item.day === day && s.chosen]}>
-          <Text style={s.faceText}>{dayName(item.day, '').slice(0, 3)}</Text>
+          <Text style={s.faceText}>{dayDate(item.day).toLocaleDateString(undefined, { weekday: 'short' })}</Text>
+          <Text style={[ui.label, item.day === day && ui.bold]}>{Number(item.day.slice(-2))}</Text>
           <Text style={{ fontSize: 20 }}>{faces.find(f => f.mood === item.entry?.mood)?.icon ?? '·'}</Text>
         </Pressable>)}
-      </View>
+      </ScrollView>
       <View style={ui.card}>
         <Text style={s.cardTitle}>{dayName(day, today)}</Text>
         <Faces value={mood} disabled={busy} onChange={value => { setSaved(false); setMood(value) }} />
@@ -155,17 +158,17 @@ export function Mood({ api, back }: { api: Api; back: () => void }) {
     {summary && summary.total > 0 && <View style={ui.card}>
       <View style={s.stats}>
         {[[summary.streak + (summary.streak === 1 ? ' day' : ' days'), 'Streak'], [summary.average7 ?? '–', '7-day average'],
-          [summary.average30 ?? '–', '30-day average']].map(([value, label]) => <View key={label} style={{ flex: 1, gap: 2 }}>
+          [summary.average30 ?? '–', '30-day average']].map(([value, label]) => <View key={label} style={{ flexGrow: 1, flexBasis: 84, gap: 2 }}>
           <Text style={ui.heading}>{value}</Text><Text style={ui.caption}>{label}</Text>
         </View>)}
       </View>
       <Text style={ui.label}>Last 30 days</Text>
       {faces.map((face, i) => <View key={face.mood} accessible accessibilityLabel={face.label + ', ' + summary.counts30[i]} style={ui.row}>
-        <Text style={[ui.caption, { width: 62 }]}>{face.label}</Text>
-        <View style={{ flex: 1 }}>
-          <View style={{ height: 12, borderRadius: 4, width: `${summary.counts30[i] / highest * 100}%`, backgroundColor: colorsByMood[i] }} />
+        <Text style={[ui.caption, { width: '32%' }]}>{face.label}</Text>
+        <View style={[ui.track, { flex: 1, height: 10, borderRadius: 5 }]}>
+          <View style={{ height: 10, borderRadius: 5, width: `${summary.counts30[i] / highest * 100}%`, backgroundColor: colorsByMood[i] }} />
         </View>
-        <Text style={[ui.caption, { width: 22, textAlign: 'right' }]}>{summary.counts30[i]}</Text>
+        <Text style={[ui.caption, { minWidth: 24, fontWeight: '700', color: c.ink, textAlign: 'right' }]}>{summary.counts30[i]}</Text>
       </View>)}
     </View>}
     {moods?.filter(item => item.note).map(item => <View key={item.day} style={ui.card}>
@@ -181,11 +184,11 @@ export function Mood({ api, back }: { api: Api; back: () => void }) {
 
 const s = StyleSheet.create({
   cardTitle: { fontSize: 18, letterSpacing: -.4, fontWeight: '700', color: c.ink },
-  faces: { flexDirection: 'row', gap: 4 },
-  face: { flex: 1, alignItems: 'center', paddingVertical: 8, gap: 4, borderRadius: 14, borderWidth: 1, borderColor: 'transparent' },
+  faces: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  face: { flexGrow: 1, flexBasis: 44, alignItems: 'center', paddingVertical: 8, gap: 4, borderRadius: 14, borderWidth: 1, borderColor: 'transparent' },
   chosen: { backgroundColor: c.accentSoft, borderColor: c.accent },
-  faceText: { fontSize: 11, color: c.muted },
-  strip: { flexDirection: 'row', gap: 4 },
-  day: { flex: 1, alignItems: 'center', gap: 4, minHeight: 58, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },
-  stats: { flexDirection: 'row', gap: 10 },
+  faceText: { textAlign: 'center', fontSize: 12, color: c.muted },
+  strip: { flexGrow: 1, gap: 2 },
+  day: { flexGrow: 1, minWidth: 44, paddingHorizontal: 4, alignItems: 'center', gap: 4, minHeight: 58, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
 })
