@@ -1,5 +1,5 @@
 ﻿import React, { useState } from 'react'
-import { ActivityIndicator, View, Text, StyleSheet, Pressable, StatusBar, useWindowDimensions } from 'react-native'
+import { AccessibilityInfo, Animated, ActivityIndicator, View, Text, StyleSheet, Pressable, StatusBar, useWindowDimensions } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { Keyboard, Image } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
@@ -21,6 +21,30 @@ const tabs: NavTab[] = ['Home', 'Chat', 'Goals', 'Memory', 'Profile']
 
 function SignedIn({ account, typing }: { account: Account; typing: boolean }) {
   const [tab, setTab] = useState<Tab>('Home')
+  const opacity = React.useRef(new Animated.Value(1)).current
+  const motionAllowed = React.useRef(false)
+  React.useEffect(() => {
+    let pending = true
+    const update = (reduced: boolean) => {
+      motionAllowed.current = !reduced
+      if (reduced) opacity.setValue(1)
+    }
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', reduced => {
+      pending = false
+      update(reduced)
+    })
+    void AccessibilityInfo.isReduceMotionEnabled().then(reduced => {
+      if (pending) update(reduced)
+    }).catch(() => {})
+    return () => { pending = false; subscription.remove() }
+  }, [opacity])
+  React.useLayoutEffect(() => {
+    if (!motionAllowed.current) return
+    opacity.setValue(.84)
+    const fade = Animated.timing(opacity, { toValue: 1, duration: 140, useNativeDriver: true })
+    fade.start()
+    return () => { fade.stop(); opacity.setValue(1) }
+  }, [tab, opacity])
   // Mood opens from Home, so Home stays selected.
   const shown = tab === 'Mood' ? 'Home' : tab
   const [persona, choose] = useState<Persona>('companion')
@@ -31,17 +55,17 @@ function SignedIn({ account, typing }: { account: Account; typing: boolean }) {
     if (!account.busy) { account.resetError(); setTab('Home') }
   })
   return <>
-    <View style={s.content}>
+    <Animated.View style={[s.content, { opacity }]}>
       {tab === 'Profile' ? <Profile account={account} previews={previews} /> :
         <Workspace tab={tab} navigate={setTab} persona={persona} choose={choose} api={account.api!}
           drafts={drafts} edit={edit} typing={typing} fixture={account.fixture} showPreviews={previews.enabled} agree={agree} />}
-    </View>
+    </Animated.View>
     {!typing && <View style={s.nav}>{tabs.map(t => <Pressable accessibilityRole="tab" accessibilityLabel={t}
       accessibilityState={{ selected: t === shown, disabled: account.busy }}
       disabled={account.busy} key={t} onPress={() => { account.resetError(); setTab(t) }}
       style={[s.tab, t === shown && s.active]}>
       <Feather name={icons[t]} size={19} color={t === shown ? colors.accent : colors.muted} />
-      <Text style={[s.navText, t === shown && s.activeText]}>{t}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[s.navText, t === shown && s.activeText]}>{t}</Text>
     </Pressable>)}</View>}
   </>
 }
@@ -90,7 +114,7 @@ const s = StyleSheet.create({
   content: { flex: 1 },
   nav: { flexDirection: 'row', backgroundColor: colors.surface, padding: 6, gap: 4,
     borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
-  tab: { flex: 1, minHeight: 52, gap: 4, justifyContent: 'center', alignItems: 'center', borderRadius: 16 },
+  tab: { flexGrow: 1, flexShrink: 1, minWidth: 46, minHeight: 52, gap: 4, justifyContent: 'center', alignItems: 'center', borderRadius: 16 },
   active: { backgroundColor: colors.accentSoft },
   navText: { fontSize: 12, color: colors.muted },
   activeText: { color: colors.accent, fontWeight: '700' },
