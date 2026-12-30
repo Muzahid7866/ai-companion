@@ -15,11 +15,14 @@ import { Profile } from './src/screens/Account'
 import { Welcome } from './src/screens/Welcome'
 import { useSession, type Account } from './src/hooks/useSession'
 
-const tabs: Tab[] = ['Home', 'Chat', 'Memory', 'Profile']
-const icons = { Home: 'home', Chat: 'message-circle', Memory: 'bookmark', Profile: 'user' } as const
+type NavTab = Exclude<Tab, 'Mood'>
+const icons = { Home: 'home', Chat: 'message-circle', Goals: 'target', Memory: 'bookmark', Profile: 'user' } as const
+const tabs: NavTab[] = ['Home', 'Chat', 'Goals', 'Memory', 'Profile']
 
 function SignedIn({ account, typing }: { account: Account; typing: boolean }) {
   const [tab, setTab] = useState<Tab>('Home')
+  // Mood opens from Home, so Home stays selected.
+  const shown = tab === 'Mood' ? 'Home' : tab
   const [persona, choose] = useState<Persona>('companion')
   const [drafts, edit] = React.useReducer(updateDraft, emptyDrafts)
   const previews = usePreviews()
@@ -34,11 +37,11 @@ function SignedIn({ account, typing }: { account: Account; typing: boolean }) {
           drafts={drafts} edit={edit} typing={typing} fixture={account.fixture} showPreviews={previews.enabled} agree={agree} />}
     </View>
     {!typing && <View style={s.nav}>{tabs.map(t => <Pressable accessibilityRole="tab" accessibilityLabel={t}
-      accessibilityState={{ selected: t === tab, disabled: account.busy }}
+      accessibilityState={{ selected: t === shown, disabled: account.busy }}
       disabled={account.busy} key={t} onPress={() => { account.resetError(); setTab(t) }}
-      style={[s.tab, t === tab && s.active]}>
-      <Feather name={icons[t]} size={19} color={t === tab ? colors.accent : colors.muted} />
-      <Text style={[s.navText, t === tab && s.activeText]}>{t}</Text>
+      style={[s.tab, t === shown && s.active]}>
+      <Feather name={icons[t]} size={19} color={t === shown ? colors.accent : colors.muted} />
+      <Text style={[s.navText, t === shown && s.activeText]}>{t}</Text>
     </Pressable>)}</View>}
   </>
 }

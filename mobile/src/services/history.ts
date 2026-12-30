@@ -9,11 +9,11 @@ export const noteOrders = ['Newest first', 'Oldest first', 'A–Z'] as const
 export type NoteOrder = typeof noteOrders[number]
 
 export function findNotes(notes: Note[], query: string, order: NoteOrder) {
-  const result = matches(notes, query)
-  // The API already returns newest first. Preserve its order for equal timestamps.
-  if (order === 'Oldest first') return [...result].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
-  if (order === 'A–Z') return [...result].sort((a, b) => a.text.localeCompare(b.text, undefined, { sensitivity: 'base' }))
-  return result
+  const time = (note: Note) => Date.parse(note.createdAt)
+  // Pinned notes stay on top. The sort is stable, so equal timestamps keep the API's order.
+  return [...matches(notes, query)].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) ||
+    (order === 'Oldest first' ? time(a) - time(b)
+      : order === 'A–Z' ? a.text.localeCompare(b.text, undefined, { sensitivity: 'base' }) : time(b) - time(a)))
 }
 
 export function dayLabel(item: Message, previous?: Message, now = new Date()) {

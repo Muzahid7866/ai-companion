@@ -3,7 +3,8 @@ import { Alert } from 'react-native'
 import * as SecureStore from 'expo-secure-store'
 import { createConsent, type ConsentKind } from '../services/consent'
 
-const key = 'companion.aiNotice.v1'
+// v2 added goals to the notice, so everyone who accepted v1 is asked again.
+const key = 'companion.aiNotice.v2'
 export const consent = createConsent({
   read: () => SecureStore.getItemAsync(key),
   save: value => SecureStore.setItemAsync(key, value),
@@ -11,9 +12,9 @@ export const consent = createConsent({
 
 const notices = {
   chat: ['Your message goes to an AI service',
-    'To write a reply, we send your message, recent messages from this chat and any note you attach to an outside AI service. Don’t share passwords or bank details.'],
+    'To write a reply, we send your message, recent messages from this chat and any note or goal you attach to an outside AI service. Don’t share passwords or bank details.'],
   voice: ['Your recording goes to AI services',
-    'To reply, we send your recording, recent messages from this chat and any note you attach to outside speech and AI services. We don’t keep the recording. Don’t share passwords or bank details.'],
+    'To reply, we send your recording, recent messages from this chat and any note or goal you attach to outside speech and AI services. We don’t keep the recording. Don’t share passwords or bank details.'],
 } as const
 
 export type Agree = (kind: ConsentKind) => Promise<boolean>

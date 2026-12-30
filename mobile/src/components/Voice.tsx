@@ -15,6 +15,7 @@ type Props = {
   recipient: string
   fixture: boolean
   note?: string
+  goal?: string
   close: () => void
   /** The AI notice. False means keep the clip and send nothing. */
   agree: () => Promise<boolean>
@@ -67,7 +68,7 @@ function Playback({ source, label }: { source: string; label: string }) {
   </>
 }
 
-export function Voice({ send, agree, fixture, note, close, recipient }: Props) {
+export function Voice({ send, agree, fixture, note, goal, close, recipient }: Props) {
   const [phase, setPhase] = useState<'idle' | 'starting' | 'recording' | 'ready' | 'sending'>('idle')
   const [error, setError] = useState('')
   const [seconds, setSeconds] = useState(0)
@@ -212,7 +213,7 @@ export function Voice({ send, agree, fixture, note, close, recipient }: Props) {
       <Text style={s.label}>To {recipient}</Text>
     </View>
     <Text style={s.body}>{fixture ? 'Local demo. The transcript and spoken reply are fixed samples. Your words are not transcribed.'
-      : 'Sending shares audio, recent chat and any attached note with speech and AI providers. The transcript and reply stay in chat.'}</Text>
+      : 'Sending shares audio, recent chat and any attached note or goal with speech and AI providers. The transcript and reply stay in chat.'}</Text>
     {reply ? <View style={s.card}>
       <Text style={s.label}>Transcript</Text>
       <Text selectable style={s.body}>{reply.user.text}</Text>
@@ -222,6 +223,7 @@ export function Voice({ send, agree, fixture, note, close, recipient }: Props) {
         : <Text style={s.body} accessibilityLiveRegion="polite">Audio is unavailable. Your reply is saved in chat.</Text>}
     </View> : <View style={s.card}>
       {note && <Text numberOfLines={3} style={s.body}>Attached note · {note}</Text>}
+      {goal && <Text numberOfLines={2} style={s.body}>Attached goal · {goal}</Text>}
       <View style={s.recorder}>
         <View style={[s.symbol, phase === 'recording' && { backgroundColor: '#FFE4E8' }]}>
           <Feather name={phase === 'ready' ? 'check' : 'mic'} size={34}

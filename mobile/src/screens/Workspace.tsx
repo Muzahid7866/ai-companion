@@ -1,17 +1,20 @@
 ﻿import React, { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, Image, Keyboard, RefreshControl, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native'
-import { colors as c, space } from '../theme/tokens'
+import { colors as c } from '../theme/tokens'
+import { Chips, confirm, explain, Header, Link, Menu, Notice, ui, useTask } from '../components/ui'
+import { GoalProgress, Goals } from './Goals'
+import { Mood, MoodCard } from './Mood'
 import { Action } from '../components/Action'
 import { ApiError, type createApi } from '../services/api'
-import type { Persona, Message, Note, Turn } from '../types/contract'
+import { categories, type Category, type Feedback, type Goal, type Persona, type Message, type Note, type Turn } from '../types/contract'
 import { Voice } from '../components/Voice'
 import { useBack } from '../hooks/useBack'
 import type { Agree } from '../hooks/useConsent'
 import type { Drafts, Change } from '../services/drafts'
-import { dayLabel, findNotes, matches, noteOrders, preview, type NoteOrder } from '../services/history'
+import { dayLabel, findNotes, noteOrders, preview, type NoteOrder } from '../services/history'
 import Feather from '@expo/vector-icons/Feather'
 
-export type Tab = 'Home' | 'Chat' | 'Memory' | 'Profile'
+export type Tab = 'Home' | 'Chat' | 'Goals' | 'Memory' | 'Profile' | 'Mood'
 type Props = {
   tab: Exclude<Tab, 'Profile'>
   navigate: (tab: Tab) => void
@@ -28,57 +31,36 @@ type Props = {
 
 const names = { companion: 'Companion', coach: 'Career Coach' }
 const personas = ['companion', 'coach'] as const
+const categoryNames: Record<Category, string> = { general: 'General', personal: 'Personal', work: 'Work', study: 'Study', home: 'Home', ideas: 'Ideas' }
+const categoryOptions = categories.map(value => ({ value, label: categoryNames[value] }))
+const filterOptions = [{ value: 'all' as const, label: 'All' }, ...categoryOptions]
 
-function explain(e: unknown) {
-  if (e instanceof ApiError) {
-    switch (e.status) {
-      case 400: return 'Check the text or recording and try again.'
-      case 404: return 'This note is no longer available. Choose another note.'
-      case 413: return 'Recording too large. Try a shorter one.'
-      case 429: return 'Usage limit reached. Please try again later.'
-      case 408: return 'Request timed out. Reload to check before sending again.'
-      case 409: return 'A request is already in progress. Wait for it to finish, then reload.'
-      case 502: return 'Unexpected server response. Reload to check what was saved.'
-      case 500: return 'Server error. Reload to check what was saved before trying again.'
-      case 503: return 'Replies are unavailable right now. Try again later.'
-      case 401: return 'Session expired.'
-    }
+/** Edits one saved note. The parent keeps the list. */
+function NoteEditor({ note, api, close, saved }: { note: Note; api: Props['api']; close: () => void; saved: (note: Note) => void }) {
+  const [text, setText] = useState(note.text)
+  const [category, setCategory] = useState<Category>(note.category ?? 'general')
+  const { busy, error, run } = useTask()
+  const length = [...text.trim()].length
+  const changed = text.trim() !== note.text || category !== (note.category ?? 'general')
+  function leave() {
+    if (busy) return
+    if (changed) confirm('Discard changes?', 'This note isn’t saved yet.', close, 'Discard')
+    else close()
   }
-  return 'Couldn’t confirm the request. Reopen this tab to check before sending again.'
-}
-
-function useTask() {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const lock = useRef(false)
-  async function run(task: () => Promise<void>) {
-    if (lock.current) return
-    lock.current = true
-    setBusy(true)
-    setError('')
-    try { await task() }
-    catch (e) { setError(explain(e)) }
-    finally { lock.current = false; setBusy(false) }
-  }
-  return { busy, run, error }
-}
-
-function Link({ label, onPress, disabled, danger }: {
-  label: string; onPress: () => void; disabled?: boolean; danger?: boolean
-}) {
-  return <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled}
-    style={({ pressed }) => [s.link, { opacity: pressed || disabled ? .45 : 1 }]}>
-    <Text style={[s.bold, danger && s.error]}>{label}</Text>
-  </Pressable>
-}
-
-function Notice({ text }: { text: string }) {
-  return text ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={s.error}>{text}</Text> : null
-}
-
-function confirm(title: string, body: string, action: () => void) {
-  Alert.alert(title, body, [{ text: 'Cancel', style: 'cancel' },
-    { text: 'Delete', style: 'destructive', onPress: action }])
+  useBack(true, leave)
+  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ui.page}>
+    <Header title="Edit note" back={leave} disabled={busy} />
+    <View style={s.card}>
+      <TextInput accessibilityLabel="Note text" multiline editable={!busy} value={text} onChangeText={setText}
+        style={[s.input, { minHeight: 110, maxHeight: 220, textAlignVertical: 'top' }]} />
+      <Text style={length > 500 ? s.error : s.caption}>{length} / 500</Text>
+      <Chips label="Category" options={categoryOptions} value={category} onChange={setCategory} disabled={busy} />
+      <Text style={s.caption}>Copies already sent in chat keep the old text.</Text>
+      <Notice text={error} />
+      <Action label="Save changes" loading={busy} disabled={!changed || !length || length > 500}
+        onPress={() => run(async () => { saved(await api.changeNote(note.id, { text: text.trim(), category })) })} />
+    </View>
+  </ScrollView>
 }
 
 type NoteActions = { select: (note: Note) => void; attach?: never } |
@@ -90,6 +72,10 @@ function NoteList({ api, select, attach, drafts, edit }: Pick<Props, 'api' | 'dr
   const [refreshing, setRefreshing] = useState(false)
   const draft = drafts.memory
   const [query, setQuery] = useState('')
+  const [category, setCategory] = useState<Category>('general')
+  const [filter, setFilter] = useState<Category | 'all'>('all')
+  const [editing, setEditing] = useState<Note>()
+  const replace = (saved: Note) => setNotes(list => list.map(item => item.id === saved.id ? saved : item))
   const [loaded, setLoaded] = useState(false)
   const { busy, error, run } = useTask()
   const load = () => run(async () => {
@@ -99,13 +85,16 @@ function NoteList({ api, select, attach, drafts, edit }: Pick<Props, 'api' | 'dr
   useEffect(() => { void load() }, [api])
   const value = draft.trim()
   const length = [...value].length
-  const filtered = React.useMemo(() => findNotes(notes, query, order), [notes, query, order])
+  const filtered = React.useMemo(() => findNotes(notes, query, order)
+    .filter(note => filter === 'all' || (note.category ?? 'general') === filter), [notes, query, order, filter])
   function pickRecipient(note: Note) {
     Alert.alert('Attach to which chat?', 'Review the note in chat before sending. It will be used for one message only.', [
       { text: 'Cancel', style: 'cancel' },
       ...personas.map(p => ({ text: names[p], onPress: () => attach?.(p, note) })),
     ])
   }
+  if (editing) return <NoteEditor note={editing} api={api} close={() => setEditing(undefined)}
+    saved={note => { replace(note); setEditing(undefined) }} />
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}
     refreshControl={<RefreshControl refreshing={refreshing} colors={[c.accent]} enabled={!busy}
       onRefresh={() => {
@@ -119,12 +108,15 @@ function NoteList({ api, select, attach, drafts, edit }: Pick<Props, 'api' | 'dr
       <TextInput accessibilityLabel="New note" multiline style={s.input} editable={!busy}
         placeholder="Keys in the top drawer" placeholderTextColor={c.muted} value={draft}
         onChangeText={text => edit({ key: 'memory', text })} />
+      {length > 0 && <Chips label="Category" options={categoryOptions} value={category} onChange={setCategory} disabled={busy} />}
       <View style={s.between}>
         <Text style={length > 500 ? s.error : s.caption}>{length} / 500</Text>
         <Action label="Save note" disabled={busy || !loaded || !length || length > 500}
           onPress={() => run(async () => {
-            const note = await api.addNote(value)
+            const note = await api.addNote(value, category)
             setNotes([note, ...notes])
+            setCategory('general')
+            setFilter('all')
             edit({ key: 'memory', text: '', previous: draft })
             setQuery('')
           })} />
@@ -136,6 +128,8 @@ function NoteList({ api, select, attach, drafts, edit }: Pick<Props, 'api' | 'dr
         placeholder="Search saved notes" value={query} onChangeText={setQuery} />
       {query !== '' && <Link label="Clear" onPress={() => setQuery('')} />}
     </View>
+    {notes.some(note => note.category && note.category !== 'general') &&
+      <Chips label="Filter by category" options={filterOptions} value={filter} onChange={setFilter} />}
     {loaded && notes.length > 0 && <View style={s.between}>
       <Text style={s.caption} accessibilityLiveRegion="polite">
         {filtered.length} {filtered.length === 1 ? 'note' : 'notes'}
@@ -150,17 +144,25 @@ function NoteList({ api, select, attach, drafts, edit }: Pick<Props, 'api' | 'dr
     <Notice text={error} />
     {busy && !refreshing && <ActivityIndicator color={c.accent} />}
     {!!error && <Link label="Reload notes" onPress={load} disabled={busy} />}
-    {loaded && !filtered.length && <Text style={s.body}>{query ? 'No matching notes.' : 'No notes saved yet.'}</Text>}
+    {loaded && !filtered.length && <Text style={s.body}>{query || filter !== 'all' ? 'No matching notes.' : 'No notes saved yet.'}</Text>}
     {filtered.map(note => <View style={s.card} key={note.id}>
-      <Text selectable style={s.text}>{note.text}</Text>
+      <View style={[s.row, { alignItems: 'flex-start' }]}>
+        <Text selectable style={[s.text, { flex: 1 }]}>{note.text}</Text>
+        {!select && <Pressable accessibilityRole="button" accessibilityLabel={note.pinned ? 'Unpin note' : 'Pin note'}
+          accessibilityState={{ selected: !!note.pinned }} disabled={busy} hitSlop={6} style={s.messageAction}
+          onPress={() => run(async () => replace(await api.changeNote(note.id, { pinned: !note.pinned })))}>
+          <Feather name="map-pin" size={18} color={note.pinned ? c.accent : c.muted} />
+        </Pressable>}
+      </View>
       <View style={s.between}>
-        <Text style={s.caption}>{new Date(note.createdAt).toLocaleDateString()}</Text>
+        <Text style={s.caption}>{note.pinned ? 'Pinned · ' : ''}{note.category && note.category !== 'general' ? categoryNames[note.category] + ' · ' : ''}{new Date(note.createdAt).toLocaleDateString()}</Text>
         {select ? <Link label="Use once" onPress={() => select(note)} /> : <>
+          <Link label="Edit" disabled={busy} onPress={() => setEditing(note)} />
           <Link label="Attach" disabled={busy} onPress={() => pickRecipient(note)} />
           <Link label="Delete" disabled={busy} danger onPress={() => confirm('Delete this note?',
             'Existing copies in chat will remain.', () => run(async () => {
               await api.deleteNote(note.id)
-              setNotes(notes.filter(n => n.id !== note.id))
+              setNotes(list => list.filter(n => n.id !== note.id))
             }))} />
         </>}
       </View>
@@ -168,7 +170,7 @@ function NoteList({ api, select, attach, drafts, edit }: Pick<Props, 'api' | 'dr
   </ScrollView>
 }
 
-type ChatStart = { voice?: boolean; note?: Note }
+type ChatStart = { voice?: boolean; note?: Note; goal?: Goal }
 
 function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, start, agree }: Props & { start: ChatStart }) {
   const [history, setHistory] = useState<Message[]>([])
@@ -178,11 +180,30 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
   const draft = drafts[persona]
   const setDraft = (text: string) => edit({ key: persona, text })
   const [note, setNote] = useState(start.note)
+  const [goal, setGoal] = useState(start.goal)
+  const [older, setOlder] = useState(false)
+  const [menu, setMenu] = useState<Message>()
+  const [found, setFound] = useState<Message[]>()
+  const [starred, setStarred] = useState(false)
+  const [searchError, setSearchError] = useState('')
   const [picking, setPicking] = useState(false)
   const [voice, setVoice] = useState(!!start.voice)
   const [search, setSearch] = useState<string | null>(null)
   const searching = search !== null
-  const visible = matches(history, search ?? '')
+  const visible = !searching ? history : found ?? []
+  const query = (search ?? '').trim()
+  useEffect(() => {
+    setFound(undefined)
+    setSearchError('')
+    if (!searching || !query && !starred) return
+    let active = true
+    // Wait for a pause in typing, and ignore answers to an older search.
+    const timer = setTimeout(() => {
+      api.searchMessages(persona, query, starred).then(({ items }) => { if (active) setFound(items) },
+        e => { if (active) setSearchError(explain(e)) })
+    }, 350)
+    return () => { active = false; clearTimeout(timer) }
+  }, [api, persona, searching, query, starred])
   useBack(searching, () => setSearch(null))
   useBack(picking, () => setPicking(false))
   const list = useRef<ScrollView>(null)
@@ -201,12 +222,35 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
     followLatest.current = true
     setAway(false)
     positionThread()
-  }, [search])
+  }, [searching])
   const { busy, error, run } = useTask()
   const load = () => run(async () => {
-    setHistory((await api.messages(persona)).items)
+    const page = await api.messages(persona)
+    setHistory(page.items)
+    setOlder(!!page.hasMore)
     setLoaded(true)
   })
+  const loadOlder = () => run(async () => {
+    // Before the request, because the loading spinner also changes the content size.
+    followLatest.current = false
+    const page = await api.messages(persona, history[0].id)
+    setHistory(items => [...page.items, ...items])
+    setOlder(!!page.hasMore)
+  })
+  function replace(saved: Message) {
+    const swap = (items: Message[]) => items.map(item => item.id === saved.id ? saved : item)
+    setHistory(swap)
+    setFound(items => items && swap(items))
+  }
+  const change = (item: Message, value: { starred?: boolean; feedback?: Feedback }) =>
+    run(async () => replace(await api.changeMessage(persona, item.id, value)))
+  const removeMessage = (item: Message) => confirm('Delete this message?', 'Only this message is deleted. ' + names[persona] +
+    ' won’t see it in later replies.', () => run(async () => {
+    await api.deleteMessage(persona, item.id)
+    const keep = (items: Message[]) => items.filter(other => other.id !== item.id)
+    setHistory(keep)
+    setFound(items => items && keep(items))
+  }))
   async function refresh() {
     if (busy) return
     setRefreshing(true)
@@ -221,8 +265,9 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
   }
   useEffect(() => { void load() }, [api, persona])
   function append(turn: Turn) {
-    setHistory(items => [...items, turn.user, turn.assistant].slice(-50))
+    setHistory(items => [...items, turn.user, turn.assistant])
     setNote(undefined)
+    setGoal(undefined)
   }
   if (picking) return <>
     <Link label="Back to chat" onPress={() => setPicking(false)} />
@@ -230,10 +275,10 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
   </>
   const value = draft.trim()
   const length = [...value].length
-  if (voice) return <Voice recipient={names[persona]} fixture={fixture} close={() => setVoice(false)} note={note?.text}
+  if (voice) return <Voice recipient={names[persona]} fixture={fixture} close={() => setVoice(false)} note={note?.text} goal={goal?.title}
     agree={() => agree('voice')} send={async file => {
       try {
-        const turn = await api.voice(persona, file, note?.id)
+        const turn = await api.voice(persona, file, note?.id, goal?.id)
         append(turn)
         return turn
       } catch (e) { throw new Error(explain(e)) }
@@ -255,10 +300,13 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
         <TextInput autoFocus accessibilityLabel="Search chat" placeholder="Search this chat"
           placeholderTextColor={c.muted} value={search} onChangeText={setSearch} autoCorrect={false}
           style={{ flex: 1, minHeight: 48, color: c.ink, fontSize: 16 }} returnKeyType="search" />
-        <Link label="Done" onPress={() => setSearch(null)} />
+        <Link label="Done" onPress={() => { setSearch(null); setStarred(false) }} />
       </View>
+      <Chips label="Messages to search" value={starred ? 'starred' : 'all'} onChange={value => setStarred(value === 'starred')}
+        options={[{ value: 'all', label: 'All messages' }, { value: 'starred', label: 'Starred' }]} />
       <Text accessibilityLiveRegion="polite" style={s.caption}>
-        {visible.length} of {history.length} messages · Latest 50 only
+        {searchError || (!query && !starred ? 'Searches this whole chat.' : !found ? 'Searching…'
+            : found.length === 50 ? 'Newest 50 matches' : found.length + (found.length === 1 ? ' match' : ' matches'))}
       </Text>
     </View>}
     {!typing && !searching && <View style={s.between}>
@@ -270,7 +318,7 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
       </Pressable>
       <Link label="Clear chat" danger disabled={busy || !history.length}
         onPress={() => confirm('Clear ' + names[persona] + ' chat?', 'Saved notes and the other chat will stay.',
-          () => run(async () => { await api.clearChat(persona); setHistory([]) }))} />
+          () => run(async () => { await api.clearChat(persona); setHistory([]); setOlder(false) }))} />
     </View>}
     {note && <Pressable accessibilityRole="button" accessibilityLabel="Review attached note"
       onPress={() => Alert.alert('Next message to ' + names[persona], note.text, [
@@ -280,8 +328,17 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
       <Feather name="paperclip" size={16} color={c.accent} />
       <Text numberOfLines={2} style={s.caption}>Next message only · {note.text}</Text>
     </Pressable>}
-    <ScrollView ref={list} contentContainerStyle={s.thread} keyboardShouldPersistTaps="handled"
+    {goal && <Pressable accessibilityRole="button" accessibilityLabel="Review attached goal"
+      onPress={() => Alert.alert('Next message to ' + names[persona], goal.title + '\n\nThe goal, its details and its steps go with this message.', [
+        { text: 'Keep', style: 'cancel' },
+        { text: 'Remove', onPress: () => setGoal(undefined) },
+      ])} disabled={busy} style={[s.row, { minHeight: 44 }]}>
+      <Feather name="target" size={16} color={c.accent} />
+      <Text numberOfLines={2} style={s.caption}>Next message only · Goal: {goal.title}</Text>
+    </Pressable>}
+    <ScrollView ref={list} maintainVisibleContentPosition={{ minIndexForVisible: 1 }} contentContainerStyle={s.thread} keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} enabled={!busy && !searching} colors={[c.accent]} />}
+      onScrollBeginDrag={() => { followLatest.current = false }}
       onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
         if (searching) return
         const nearEnd = contentSize.height - contentOffset.y - layoutMeasurement.height < 80
@@ -289,8 +346,9 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
         setAway(!nearEnd)
       }} scrollEventThrottle={100}
       onLayout={positionThread} onContentSizeChange={positionThread}>
-      {searching && !visible.length && <Text style={s.body}>
-        {history.length ? 'No matching messages.' : 'No messages in this chat yet.'}
+      {older && !searching && <Link label={busy ? 'Loading…' : 'Load older messages'} disabled={busy} onPress={loadOlder} />}
+      {searching && !visible.length && !!found && <Text style={s.body}>
+        {!history.length ? 'No messages in this chat yet.' : starred && !query ? 'No starred messages yet. Tap the star on a message.' : 'No matching messages.'}
       </Text>}
       {loaded && !searching && !history.length && <View style={s.card}>
         <Text style={s.heading}>{persona === 'coach' ? 'What are you working toward?' : 'How’s your day going?'}</Text>
@@ -306,25 +364,35 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
       {visible.map((item, index) => {
         const mine = item.role === 'user'
         const label = dayLabel(item, visible[index - 1])
-        return <React.Fragment key={item.id}>
+        // One view per message, so loading older ones keeps the reading position.
+        return <View key={item.id} style={{ gap: 12 }}>
           {!!label && <Text style={[s.caption, { textAlign: 'center' }]}>{label}</Text>}
           <View style={[s.bubble, mine ? s.mine : s.theirs]}>
-          <View style={s.between}>
+          <View style={[s.between, { flexWrap: 'nowrap' }]}>
             <Text style={[s.caption, mine && s.light]}>{mine ? 'You' : names[persona]} · {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
             <View style={{ flexDirection: 'row' }}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Share message"
-                hitSlop={4} onPress={() => shareMessage(item.text)} style={s.messageAction}>
-                <Feather name="share-2" size={16} color={mine ? c.white : c.accent} />
+              <Pressable accessibilityRole="button" accessibilityLabel={item.starred ? 'Remove star' : 'Star message'}
+                accessibilityState={{ selected: !!item.starred, disabled: busy }} disabled={busy} hitSlop={4}
+                onPress={() => change(item, { starred: !item.starred })} style={s.messageAction}>
+                <Text style={{ fontSize: 19, color: mine ? c.white : c.accent }}>{item.starred ? '★' : '☆'}</Text>
               </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel="Copy to note draft" disabled={busy}
-                hitSlop={4} onPress={() => saveFromChat(item.text)} style={s.messageAction}>
-                <Feather name="bookmark" size={17} color={mine ? c.white : c.accent} />
+              <Pressable accessibilityRole="button" accessibilityLabel="Message options"
+                hitSlop={4} onPress={() => setMenu(item)} style={s.messageAction}>
+                <Feather name="more-horizontal" size={19} color={mine ? c.white : c.accent} />
               </Pressable>
             </View>
           </View>
           <Text selectable style={[s.text, mine && s.light]}>{item.text}</Text>
+          {!mine && <View style={{ flexDirection: 'row' }}>
+            {(['up', 'down'] as const).map(vote => <Pressable key={vote} accessibilityRole="button"
+              accessibilityLabel={vote === 'up' ? 'Good reply' : 'Bad reply'} disabled={busy} hitSlop={4} style={s.messageAction}
+              accessibilityState={{ selected: item.feedback === vote, disabled: busy }}
+              onPress={() => change(item, { feedback: item.feedback === vote ? null : vote })}>
+              <Feather name={vote === 'up' ? 'thumbs-up' : 'thumbs-down'} size={16} color={item.feedback === vote ? c.accent : '#A3ABBD'} />
+            </Pressable>)}
+          </View>}
         </View>
-        </React.Fragment>
+        </View>
       })}
       {outgoing ? <>
         <View style={[s.bubble, s.mine]}>
@@ -337,6 +405,11 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
         </View>
       </> : busy && !refreshing && <ActivityIndicator color={c.accent} />}
     </ScrollView>
+    {menu && <Menu title={menu.text} close={() => setMenu(undefined)} items={[
+      { label: 'Save as note', icon: 'bookmark', onPress: () => saveFromChat(menu.text) },
+      { label: 'Share', icon: 'share-2', onPress: () => shareMessage(menu.text) },
+      { label: 'Delete message', icon: 'trash-2', danger: true, onPress: () => removeMessage(menu) },
+    ]} />}
     {away && !searching && <Pressable accessibilityRole="button" onPress={jumpToLatest} style={s.latest}>
       <Feather name="arrow-down" color={c.accent} size={16} />
       <Text style={s.bold}>Latest messages</Text>
@@ -344,7 +417,7 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
     <Notice text={error} />
     {error && !busy ? <Link label="Reload chat" onPress={load} /> : null}
     {!searching && <>
-    <Text style={s.small}>{fixture ? 'Demo · Sample replies only' : 'Sending shares text, recent chat and any selected note with the provider.'}</Text>
+    <Text style={s.small}>{fixture ? 'Demo · Sample replies only' : 'Sending shares text, recent chat and any selected note or goal with the provider.'}</Text>
     {length > 1800 && <Text style={length > 2000 ? s.error : s.caption}>{length} / 2000</Text>}
     <View style={s.composer}>
       <TextInput style={s.message} placeholder={'Message ' + names[persona]} accessibilityLabel="Message"
@@ -362,10 +435,10 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
           followLatest.current = true
           setOutgoing(value)
           try {
-            append(await api.chat(persona, value, note?.id))
+            append(await api.chat(persona, value, note?.id, goal?.id))
             edit({ key: persona, text: '', previous: draft })
           } catch (e) {
-            if (e instanceof ApiError && e.status === 404) setNote(undefined)
+            if (e instanceof ApiError && e.status === 404) { setNote(undefined); setGoal(undefined) }
             throw e
           } finally { setOutgoing('') }
         })}>
@@ -376,7 +449,9 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
   </View>
 }
 
-function Home({ api, drafts, persona, choose, navigate, startVoice, showPreviews }: Props & { startVoice: () => void }) {
+function Home({ api, drafts, persona, choose, navigate, startVoice, showPreviews, openGoal }: Props &
+  { startVoice: () => void; openGoal: (goal: Goal) => void }) {
+  const [goals, setGoals] = useState<Goal[]>()
   const [recent, setRecent] = useState<Partial<Record<Persona, Message>>>({})
   const [notes, setNotes] = useState<Note[]>()
   const [failed, setFailed] = useState(false)
@@ -389,6 +464,7 @@ function Home({ api, drafts, persona, choose, navigate, startVoice, showPreviews
       const { items } = await api.messages(p)
       if (current) setRecent(last => ({ ...last, [p]: items.at(-1) }))
     })
+    requests.push(api.goals().then(({ items }) => { if (current) setGoals(items.filter(goal => goal.status === 'active')) }))
     requests.push(api.notes().then(({ items }) => { if (current) setNotes(items) }))
     void Promise.allSettled(requests).then(results => {
       if (!current) return
@@ -421,6 +497,7 @@ function Home({ api, drafts, persona, choose, navigate, startVoice, showPreviews
       <View style={s.mic}><Feather name="mic" size={23} color={c.ink} /></View>
     </Pressable>
     {failed && <Notice text="Couldn’t refresh everything. Pull down to try again." />}
+    <MoodCard api={api} revision={revision} open={() => navigate('Mood')} />
     <View style={s.section}>
       <Text style={s.sectionTitle}>Conversations</Text>
       <View style={s.panel}>
@@ -444,6 +521,17 @@ function Home({ api, drafts, persona, choose, navigate, startVoice, showPreviews
         })}
       </View>
     </View>
+    {goals && <View style={s.section}>
+      <View style={s.between}>
+        <Text style={s.sectionTitle}>Goals</Text>
+        <Link label={goals.length ? 'See all' : 'Add a goal'} onPress={() => navigate('Goals')} />
+      </View>
+      {goals.slice(0, 2).map(goal => <Pressable key={goal.id} accessibilityRole="button" accessibilityLabel="Open goal"
+        onPress={() => openGoal(goal)} style={({ pressed }) => [s.card, pressed && { opacity: .7 }]}>
+        <Text numberOfLines={1} style={s.entryTitle}>{showPreviews ? goal.title : 'Goal'}</Text>
+        <GoalProgress goal={goal} />
+      </Pressable>)}
+    </View>}
     <View style={s.section}>
       <Text style={s.sectionTitle}>Memory</Text>
       <Pressable accessibilityRole="button" onPress={() => navigate('Memory')}
@@ -463,7 +551,12 @@ export function Workspace(props: Props) {
   const [start, setStart] = useState<ChatStart>({})
   // The keyed conversation takes ownership at mount. Never carry a note to another chat.
   useEffect(() => { if (props.tab === 'Chat') setStart({}) }, [props.tab])
+  const [goalId, setGoalId] = useState<string>()
+  useEffect(() => { if (props.tab === 'Goals') setGoalId(undefined) }, [props.tab])
   const { tab, choose, navigate, persona } = props
+  if (tab === 'Mood') return <Mood api={props.api} back={() => navigate('Home')} />
+  if (tab === 'Goals') return <Goals api={props.api} openId={goalId}
+    ask={goal => { setStart({ goal }); choose('coach'); navigate('Chat') }} />
   if (tab === 'Memory') return <NoteList api={props.api} drafts={props.drafts} edit={props.edit}
     attach={(recipient, note) => { setStart({ note }); choose(recipient); navigate('Chat') }} />
   if (tab === 'Chat') return <>
@@ -474,10 +567,10 @@ export function Workspace(props: Props) {
     </Pressable>)}</View>}
     <Conversation key={persona} {...props} start={start} />
   </>
-  return <Home {...props} startVoice={() => { setStart({ voice: true }); navigate('Chat') }} />
+  return <Home {...props} openGoal={goal => { setGoalId(goal.id); navigate('Goals') }} startVoice={() => { setStart({ voice: true }); navigate('Chat') }} />
 }
 
-const s = StyleSheet.create({
+const s = { ...ui, ...StyleSheet.create({
   messageAction: { width: 38, height: 36, alignItems: 'center', justifyContent: 'center' },
   latest: { alignSelf: 'center', flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: c.accentSoft,
     borderRadius: 22, paddingHorizontal: 14, minHeight: 44 },
@@ -502,20 +595,9 @@ const s = StyleSheet.create({
   wave: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   mic: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#91F2E7', alignItems: 'center', justifyContent: 'center' },
 
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   prompt: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 13, minHeight: 48, backgroundColor: c.accentSoft, borderRadius: 14 },
-  page: { padding: space.md, gap: 16, paddingBottom: 30 },
-  title: { fontSize: 30, fontWeight: '700', color: c.ink, letterSpacing: -1 },
-  heading: { fontSize: 23, fontWeight: '700', color: c.ink, letterSpacing: -.5 },
-  body: { fontSize: 16, lineHeight: 23, color: c.muted },
-  caption: { fontSize: 13, color: c.muted, flexShrink: 1 },
-  card: { backgroundColor: c.surface, padding: 17, gap: 12, borderRadius: 20, borderColor: c.border, borderWidth: 1 },
   input: { color: c.ink, backgroundColor: c.surface, minHeight: 50, maxHeight: 100,
     borderWidth: 1, borderColor: c.border, padding: 12, borderRadius: 14, fontSize: 16 },
-  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  link: { alignItems: 'center', justifyContent: 'center', minHeight: 46, paddingHorizontal: 5 },
-  bold: { color: c.accent, fontWeight: '700', fontSize: 15 },
-  error: { color: c.danger, fontSize: 14 },
   tabs: { marginTop: 10, marginHorizontal: 16, backgroundColor: c.accentSoft, flexDirection: 'row', borderRadius: 16, padding: 4 },
   tab: { flex: 1, minHeight: 46, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   selected: { backgroundColor: c.accent },
@@ -524,6 +606,5 @@ const s = StyleSheet.create({
   bubble: { maxWidth: '88%', borderRadius: 19, gap: 6, padding: 14 },
   mine: { alignSelf: 'flex-end', backgroundColor: c.accent, borderBottomRightRadius: 4 },
   theirs: { alignSelf: 'flex-start', backgroundColor: c.surface, borderBottomLeftRadius: 4 },
-  text: { color: c.ink, fontSize: 16, lineHeight: 23 },
   light: { color: c.white },
-})
+}) }

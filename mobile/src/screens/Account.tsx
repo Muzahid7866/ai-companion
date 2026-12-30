@@ -9,6 +9,7 @@ import { colors, space } from '../theme/tokens'
 import { useBack } from '../hooks/useBack'
 import { CustomerProfile } from './CustomerProfile'
 import { Admin } from './Admin'
+import { ExportData, ReplySettings, Security } from './Settings'
 
 function ErrorText({ text }: { text: string }) {
   return text ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={s.error}>{text}</Text> : null
@@ -57,13 +58,26 @@ function DeleteForm({ account, back }: { account: Account; back: () => void }) {
 export function Profile({ account, previews }: { account: Account; previews: PreviewSetting }) {
   const [deleting, setDeleting] = useState(false)
   const [directory, setDirectory] = useState(false)
+  const [screen, setScreen] = useState<'replies' | 'security'>()
   function toggle() { account.resetError(); setDeleting(!deleting) }
   useBack(deleting, () => { if (!account.busy) toggle() })
   if (directory) return <Admin api={account.api!} demo={account.fixture} close={() => setDirectory(false)} />
+  const back = () => setScreen(undefined)
+  if (screen === 'replies') return <ReplySettings api={account.api!} back={back} />
+  if (screen === 'security') return <Security api={account.api!} back={back} />
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.page, { justifyContent: 'flex-start', padding: 20 }]}>
     {deleting ? <DeleteForm account={account} back={toggle} /> : <>
       <Text accessibilityRole="header" style={s.heading}>Profile</Text>
       <CustomerProfile account={account} openAdmin={() => setDirectory(true)} />
+      <View style={[s.card, { paddingVertical: 6 }]}>
+        {([['replies', 'message-square', 'Replies and usage'], ['security', 'lock', 'Password and devices']] as const).map(([id, icon, label]) =>
+          <Pressable key={id} accessibilityRole="button" disabled={account.busy} style={[s.identity, { minHeight: 52 }]}
+            onPress={() => { account.resetError(); setScreen(id) }}>
+            <Feather name={icon} size={20} color={colors.accent} />
+            <Text style={[s.label, { flex: 1 }]}>{label}</Text>
+            <Feather name="chevron-right" size={18} color={colors.muted} />
+          </Pressable>)}
+      </View>
       <View style={s.card}>
         <View style={s.identity}>
           <View style={s.device}><Feather name="smartphone" size={22} color={colors.accent} /></View>
@@ -83,7 +97,7 @@ export function Profile({ account, previews }: { account: Account; previews: Pre
             disabled={previews.busy || account.busy} onValueChange={previews.change}
             trackColor={{ true: colors.accent, false: colors.border }} />
         </View>
-        <Text style={s.hint}>Show message, draft and note text on Home for all accounts on this device.</Text>
+        <Text style={s.hint}>Show message, draft, note and goal text on Home for all accounts on this device.</Text>
         {!!previews.error && <Text accessibilityRole="alert" style={s.error}>{previews.error}</Text>}
       </View>
       <View style={s.card}>
@@ -92,8 +106,9 @@ export function Profile({ account, previews }: { account: Account; previews: Pre
           <Text style={s.label}>Your data</Text>
         </View>
         <Text style={s.body}>{account.fixture
-          ? 'This demo uses sample replies. Restarting the local server clears accounts, chats and notes.'
-          : 'Clear conversations in Chat. Delete saved notes separately in Memory.'}</Text>
+          ? 'This demo uses sample replies. Restarting the local server clears everything.'
+          : 'Clear conversations in Chat. Delete notes in Memory, goals in Goals and check-ins in Mood.'}</Text>
+        <ExportData api={account.api!} />
       </View>
       <Pressable accessibilityRole="button" disabled={account.busy} onPress={toggle} style={s.toggle}>
         <Text style={[s.link, s.error]}>Delete account</Text>

@@ -1,4 +1,6 @@
-import type { Persona, Session, Message, Turn, Note, Items } from '../types/contract'
+import type { Persona, Session, Message, MessagePage, FoundMessage, Feedback, Turn, Note, NoteChange, Items, Mood, SavedMood,
+  MoodSummary, Goal, GoalInput, GoalChange, Step, Settings, Usage, SignIn } from '../types/contract'
+import { categories, lengths, replyLanguages, tones } from '../types/contract.ts'
 import { cleanDetails, isDirectory, isEntry, isProfile, type Details } from './profile.ts'
 
 export class ApiError extends Error {
@@ -26,9 +28,36 @@ function date(value: unknown): value is string {
   return text(value) && value.endsWith('Z') && Number.isFinite(Date.parse(value))
 }
 const session: Check<Session> = (v): v is Session => record(v) && text(v.token) && date(v.expiresAt)
-const note: Check<Note> = (v): v is Note => record(v) && text(v.id) && text(v.text) && date(v.createdAt)
+const flag = (value: unknown) => value === undefined || typeof value === 'boolean'
+const oneOf = (options: readonly unknown[], value: unknown) => options.includes(value)
+const count = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0
+const day = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+const written = (v: unknown): v is Record<string, unknown> => record(v) && text(v.id) && text(v.text) && date(v.createdAt)
+const note: Check<Note> = (v): v is Note =>
+  written(v) && flag(v.pinned) && oneOf([undefined, ...categories], v.category)
 const message: Check<Message> = (v): v is Message =>
-  record(v) && (v.role === 'user' || v.role === 'assistant') && note(v)
+  written(v) && oneOf(['user', 'assistant'], v.role) && flag(v.starred) && oneOf([undefined, null, 'up', 'down'], v.feedback)
+const found: Check<FoundMessage> = (v): v is FoundMessage => message(v) && 'persona' in v && oneOf(['companion', 'coach'], v.persona)
+const page: Check<MessagePage> = (v): v is MessagePage => list(message)(v) && flag((v as MessagePage).hasMore)
+const mood: Check<Mood> = (v): v is Mood =>
+  record(v) && day(v.day) && oneOf([1, 2, 3, 4, 5], v.mood) && typeof v.note === 'string' && date(v.updatedAt)
+const savedMood: Check<SavedMood> = (v): v is SavedMood => record(v) && mood(v.entry) && (v.support === null || text(v.support))
+const average = (value: unknown) => value === null || typeof value === 'number' && value >= 1 && value <= 5
+const moodSummary: Check<MoodSummary> = (v): v is MoodSummary =>
+  record(v) && day(v.day) && count(v.streak) && count(v.total) && average(v.average7) && average(v.average30) &&
+  Array.isArray(v.counts30) && v.counts30.length === 5 && v.counts30.every(count)
+const step: Check<Step> = (v): v is Step => record(v) && text(v.id) && text(v.text) && typeof v.done === 'boolean'
+const goal: Check<Goal> = (v): v is Goal =>
+  record(v) && text(v.id) && text(v.title) && typeof v.details === 'string' && oneOf(['active', 'done', 'archived'], v.status) &&
+  (v.targetDate === null || day(v.targetDate)) && date(v.createdAt) && (v.completedAt === null || date(v.completedAt)) &&
+  Array.isArray(v.steps) && v.steps.every(step)
+const settings: Check<Settings> = (v): v is Settings =>
+  record(v) && oneOf(lengths, v.replyLength) && oneOf(replyLanguages, v.replyLanguage) && oneOf(tones, v.replyTone)
+const allowance = (v: unknown) => record(v) && count(v.used) && count(v.limit)
+const usage: Check<Usage> = (v): v is Usage => record(v) && allowance(v.chatCalls) && allowance(v.voiceSeconds) && date(v.resetsAt)
+const signIn: Check<SignIn> = (v): v is SignIn =>
+  record(v) && text(v.id) && date(v.createdAt) && date(v.expiresAt) && typeof v.current === 'boolean'
+const copy: Check<Record<string, unknown>> = (v): v is Record<string, unknown> => record(v) && date(v.exportedAt)
 const turn: Check<Turn> = (v): v is Turn =>
   record(v) && message(v.user) && v.user.role === 'user' &&
   message(v.assistant) && v.assistant.role === 'assistant' && v.user.id !== v.assistant.id
@@ -46,7 +75,7 @@ export function createApi(base: string, token: () => string | undefined, transpo
     throw new Error('Use HTTPS or a local development origin without /v1.')
   }
 
-  async function request<T>(route: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', status: number, check: Check<T>, data?: unknown): Promise<T> {
+  async function request<T>(route: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', status: number, check: Check<T>, data?: unknown): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json' }
     const auth = token()
     if (auth) headers.Authorization = 'Bearer ' + auth
@@ -84,7 +113,7 @@ export function createApi(base: string, token: () => string | undefined, transpo
 
   // Each signed-in client outlives its screens. Reopening a tab must not read
   // stale history or submit the same draft while the first write is pending.
-  type Channel = Persona | 'notes' | 'profile' | 'customers'
+  type Channel = Persona | 'notes' | 'profile' | 'customers' | 'moods' | 'goals' | 'settings' | 'security'
   const pending = new Map<Channel, Promise<void>>()
   async function write<T>(key: Channel, perform: () => Promise<T>) {
     if (pending.has(key)) throw new ApiError(409, 'WRITE_PENDING', 'Request already in progress')
@@ -98,6 +127,8 @@ export function createApi(base: string, token: () => string | undefined, transpo
     if (previous) await previous
     return perform()
   }
+
+  const goalPath = (id: string) => '/goals/' + encodeURIComponent(id)
 
   return {
     register: (email: string, password: string) => request('/register', 'POST', 201, session, { email, password }),
@@ -113,19 +144,56 @@ export function createApi(base: string, token: () => string | undefined, transpo
     editCustomer: (id: string, details: Details) => write('customers', () =>
       request('/admin/customers/' + encodeURIComponent(id), 'PUT', 200, isEntry, cleanDetails(details))),
     removeAccount: (password: string) => request('/me', 'DELETE', 204, empty, { password }),
-    messages: (persona: Persona) => read(persona, () => request('/messages?persona=' + persona, 'GET', 200, list(message))),
+    changePassword: (currentPassword: string, newPassword: string) =>
+      write('security', () => request('/me/password', 'PUT', 204, empty, { currentPassword, newPassword })),
+    signIns: () => read('security', () => request('/sessions', 'GET', 200, list(signIn))),
+    endSignIn: (id: string) => write('security', () => request('/sessions/' + encodeURIComponent(id), 'DELETE', 204, empty)),
+    endOtherSignIns: () => write('security', () => request('/sessions', 'DELETE', 204, empty)),
+    exportData: () => request('/me/export', 'GET', 200, copy),
+    settings: () => read('settings', () => request('/settings', 'GET', 200, settings)),
+    saveSettings: (value: Settings) => write('settings', () => request('/settings', 'PUT', 200, settings, value)),
+    usage: () => request('/usage', 'GET', 200, usage),
+    moods: (from: string, to: string) =>
+      read('moods', () => request('/moods?from=' + from + '&to=' + to, 'GET', 200, list(mood))),
+    moodSummary: (today: string) => read('moods', () => request('/moods/summary?day=' + today, 'GET', 200, moodSummary)),
+    saveMood: (on: string, value: number, words: string) =>
+      write('moods', () => request('/moods/' + on, 'PUT', 200, savedMood, { mood: value, note: words })),
+    deleteMood: (on: string) => write('moods', () => request('/moods/' + on, 'DELETE', 204, empty)),
+    goals: () => read('goals', () => request('/goals', 'GET', 200, list(goal))),
+    addGoal: (input: GoalInput) => write('goals', () => request('/goals', 'POST', 201, goal, input)),
+    changeGoal: (id: string, change: GoalChange) => write('goals', () => request(goalPath(id), 'PATCH', 200, goal, change)),
+    deleteGoal: (id: string) => write('goals', () => request(goalPath(id), 'DELETE', 204, empty)),
+    addStep: (id: string, words: string) => write('goals', () => request(goalPath(id) + '/steps', 'POST', 201, goal, { text: words })),
+    changeStep: (id: string, stepId: string, change: { text?: string; done?: boolean }) =>
+      write('goals', () => request(goalPath(id) + '/steps/' + encodeURIComponent(stepId), 'PATCH', 200, goal, change)),
+    deleteStep: (id: string, stepId: string) =>
+      write('goals', () => request(goalPath(id) + '/steps/' + encodeURIComponent(stepId), 'DELETE', 200, goal)),
+    messages: (persona: Persona, before?: string) => read(persona, () =>
+      request('/messages?persona=' + persona + (before ? '&before=' + encodeURIComponent(before) : ''), 'GET', 200, page)),
+    searchMessages: (persona: Persona, q: string, starred: boolean) => read(persona, () =>
+      request('/messages/search?persona=' + persona + (q ? '&q=' + encodeURIComponent(q) : '') + (starred ? '&starred=true' : ''),
+        'GET', 200, list(found))),
+    changeMessage: (persona: Persona, id: string, change: { starred?: boolean; feedback?: Feedback }) =>
+      write(persona, () => request('/messages/' + encodeURIComponent(id), 'PATCH', 200, message, change)),
+    deleteMessage: (persona: Persona, id: string) =>
+      write(persona, () => request('/messages/' + encodeURIComponent(id), 'DELETE', 204, empty)),
     clearChat: (persona: Persona) => write(persona, () => request('/messages?persona=' + persona, 'DELETE', 204, empty)),
-    chat: (persona: Persona, text: string, memoryId?: string) =>
-      write(persona, () => request('/chat', 'POST', 201, turn, { persona, text, ...(memoryId ? { memoryId } : {}) })),
-    voice: (persona: Persona, audio: AudioFile, memoryId?: string) => {
+    chat: (persona: Persona, text: string, memoryId?: string, goalId?: string) =>
+      write(persona, () => request('/chat', 'POST', 201, turn,
+        { persona, text, ...(memoryId ? { memoryId } : {}), ...(goalId ? { goalId } : {}) })),
+    voice: (persona: Persona, audio: AudioFile, memoryId?: string, goalId?: string) => {
       const form = new FormData()
       form.append('persona', persona)
       if (memoryId) form.append('memoryId', memoryId)
+      if (goalId) form.append('goalId', goalId)
       form.append('audio', audio as Blob)
       return write(persona, () => request('/voice', 'POST', 201, voiceReply, form))
     },
     notes: (q = '') => read('notes', () => request('/memories' + (q ? '?q=' + encodeURIComponent(q) : ''), 'GET', 200, list(note))),
-    addNote: (text: string) => write('notes', () => request('/memories', 'POST', 201, note, { text })),
+    addNote: (text: string, category?: Note['category']) =>
+      write('notes', () => request('/memories', 'POST', 201, note, { text, ...(category ? { category } : {}) })),
+    changeNote: (id: string, change: NoteChange) =>
+      write('notes', () => request('/memories/' + encodeURIComponent(id), 'PATCH', 200, note, change)),
     deleteNote: (id: string) => write('notes', () => request('/memories/' + encodeURIComponent(id), 'DELETE', 204, empty)),
   }
 }
