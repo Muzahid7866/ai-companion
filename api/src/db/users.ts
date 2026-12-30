@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg'
+import { ApiError } from '../lib/errors.ts'
 
 type Db = Pool | PoolClient
 export type User = { id: string; passwordHash: string }
@@ -39,4 +40,10 @@ export async function updatePassword(db: Db, id: string, oldHash: string, newHas
 /** Everything the user owns goes with the user through ON DELETE CASCADE. */
 export async function deleteUser(db: Db, id: string): Promise<void> {
   await db.query('DELETE FROM users WHERE id = $1', [id])
+}
+
+/** Held until the transaction ends, so parallel requests cannot both take the last place under a limit. */
+export async function lockOwner(client: PoolClient, ownerId: string): Promise<void> {
+  const { rowCount } = await client.query('SELECT 1 FROM users WHERE id = $1 FOR NO KEY UPDATE', [ownerId])
+  if (!rowCount) throw new ApiError('UNAUTHORIZED', 'Sign in again')
 }

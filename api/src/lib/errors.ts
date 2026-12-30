@@ -1,4 +1,4 @@
-/** Every status and code pair allowed by docs/api.md (contract 0.4). */
+/** Every status and code pair allowed by docs/api.md (contract 0.6). */
 const STATUS = {
   INVALID_INPUT: 400,
   UNAUTHORIZED: 401,

@@ -305,7 +305,7 @@ test('the export has all of the account and nothing secret', async () => {
   const response = await me('get', '/me/export')
   assert.equal(response.status, 200)
   const { profile, messages, notes, moods, goals } = response.body
-  assert.deepEqual(Object.keys(response.body).sort(), ['exportedAt', 'goals', 'messages', 'moods', 'notes', 'profile', 'settings'])
+  assert.deepEqual(Object.keys(response.body).sort(), ['exportedAt', 'focus', 'goals', 'habits', 'messages', 'moods', 'notes', 'profile', 'settings'])
   assert.equal(profile.email, me.email)
   assert.deepEqual(messages.map((item: { persona: string; role: string }) => [item.persona, item.role]), [['coach', 'user'], ['coach', 'assistant']])
   assert.deepEqual([notes.length, moods.length, goals[0].steps.length], [1, 1, 1])

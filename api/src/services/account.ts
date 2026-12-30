@@ -1,5 +1,7 @@
 import type { Pool } from 'pg'
+import { listFocus, type FocusSession } from '../db/focus.ts'
 import { listGoals, type Goal } from '../db/goals.ts'
+import { listHabits, type HabitWithDays } from '../db/habits.ts'
 import { listMemories, type Note } from '../db/memories.ts'
 import { allMessages, type FoundMessage } from '../db/messages.ts'
 import { listMoods, type Mood } from '../db/moods.ts'
@@ -21,6 +23,8 @@ export type Export = {
   notes: Note[]
   moods: Mood[]
   goals: Goal[]
+  habits: HabitWithDays[]
+  focus: FocusSession[]
 }
 export type AccountService = ReturnType<typeof createAccountService>
 
@@ -62,6 +66,8 @@ export function createAccountService(pool: Pool, limits: UsageLimits) {
           notes: await listMemories(client, ownerId),
           moods: await listMoods(client, ownerId, '0001-01-01', '9999-12-31'),
           goals: await listGoals(client, ownerId),
+          habits: await listHabits(client, ownerId, '9999-12-31'),
+          focus: await listFocus(client, ownerId, '0001-01-01', '9999-12-31'),
         }
       })
     },
