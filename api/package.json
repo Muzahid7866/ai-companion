@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node --env-file=.env src/server.ts",
     "dev": "node --watch --env-file=.env src/server.ts",
+    "try:sarvam": "node --env-file=.env scripts/try-sarvam.ts",
     "typecheck": "tsc",
     "test": "node --env-file=.env --test --test-concurrency=1 \"test/*.test.ts\" mock.test.mjs"
   },

@@ -39,7 +39,7 @@ test('save, restart, search, delete and search again', async () => {
   const me = await person()
   const saved = await save(me.token, { text: '  Keys in the top drawer  ' })
   assert.equal(saved.status, 201)
-  assert.deepEqual(Object.keys(saved.body).sort(), ['createdAt', 'id', 'text'])
+  assert.deepEqual(Object.keys(saved.body).sort(), ['category', 'createdAt', 'id', 'pinned', 'text'])
   assert.equal(saved.body.text, 'Keys in the top drawer')
   assert.equal(new Date(saved.body.createdAt).toISOString(), saved.body.createdAt)
 

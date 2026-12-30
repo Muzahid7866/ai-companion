@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { fixture } from '../../fixture/auth.mts'
 import { createApi, ApiError } from './api.ts'
 import { createSession, StorageError } from './session.ts'
-import { emailError, passwordError } from './validation.ts'
+import { confirmError, emailError, passwordError } from './validation.ts'
 
 const email = 'tester@example.test'
 const password = 'fictional-12'
@@ -19,8 +19,26 @@ function vault() {
 }
 const status = (expected: number) => (e: unknown) => e instanceof ApiError && e.status === expected
 
+test('a 403 deletion recheck keeps the current session and makes one request', async () => {
+  const store = vault()
+  const session = { token: 'synthetic', expiresAt: new Date(Date.now() + 60000).toISOString() }
+  await store.save(JSON.stringify({ origin, session }))
+  let calls = 0
+  const client = createSession(origin, store, async (url, options) => {
+    calls++
+    assert.equal(url, origin + '/v1/me')
+    assert.equal(options?.method, 'DELETE')
+    return Response.json({ error: { code: 'WRONG_PASSWORD', message: 'Incorrect' } }, { status: 403 })
+  })
+  await assert.rejects(client.end(session, password), status(403))
+  assert.deepEqual(await client.restore(), session)
+  assert.equal(calls, 1)
+})
+
 test('email and password boundaries including Unicode and outer spaces', () => {
   assert.equal(emailError(' tester@example.test '), '')
+  assert.equal(confirmError('twelve-chars', 'twelve-chars'), '')
+  for (const other of ['', 'Twelve-chars', 'twelve-chars ']) assert.ok(confirmError('twelve-chars', other))
   for (const bad of ['', 'a@', 'two words@example.test', 'a@b..c', '.a@b.test', 'a..b@c.test', 'a@-b.test', 'a@b.test@d.test']) assert.ok(emailError(bad))
   for (const length of [11, 12, 128, 129]) {
     assert.equal(!passwordError('🌱'.repeat(length)), length === 12 || length === 128)
@@ -52,8 +70,10 @@ test('fixture accepts registration, rejects bad credentials, isolates accounts a
   const second = await client.authenticate('login', email, password)
   const other = createSession(base, vault())
   const separate = await other.authenticate('register', 'other@example.test', password)
-  await assert.rejects(client.end(second, password + 'x'), status(403))
+  await assert.rejects(client.end(second, password + 'x'),
+    e => e instanceof ApiError && e.status === 403 && e.code === 'WRONG_PASSWORD')
   assert.deepEqual(await client.restore(), second)
+  assert.deepEqual((await createApi(base, () => second.token).notes()).items, [])
   const third = await client.authenticate('login', email, password)
   await client.end(third, password)
   assert.equal(await store.read(), null)
@@ -98,7 +118,7 @@ test('no automatic write retry, failed network preserves session, empty protecte
   await client.authenticate('login', email, password)
   await assert.rejects(client.end(session, password), /offline/)
   assert.equal(calls, 2)
-  assert.deepEqual(await client.restore(), session)
+  assert.deepEqual(await client.restore(), { ...session, email })
   await assert.rejects(client.end(session, password), status(401))
   assert.equal(await client.restore(), null)
   assert.equal(calls, 3)

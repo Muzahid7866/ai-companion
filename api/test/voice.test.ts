@@ -152,7 +152,7 @@ test('the daily provider limit covers chat and voice, and outages do not use it 
   t.mock.method(console, 'error', () => {})
   let up = false
   const ai: AiProvider = { name: 'flaky', reply: async () => { if (!up) throw new Error('down'); return 'OK' } }
-  const server = createApp(pool, config, { ai, providerDailyLimit: 2 })
+  const server = createApp(pool, config, { ai, limits: { chatCalls: 2, voiceSeconds: 300 } })
   const me = await person(server)
   const chat = () => request(server).post('/v1/chat').set('Authorization', `Bearer ${me.token}`).send({ persona: 'coach', text: 'Hi' })
   for (let i = 0; i < 3; i++) assertError(await chat(), 503, 'PROVIDER_DOWN')

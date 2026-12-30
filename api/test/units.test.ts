@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { loadEnv } from '../src/config/env.ts'
 import { AttemptLimiter } from '../src/middleware/rateLimit.ts'
-import { DailyLimit } from '../src/services/usage.ts'
 import { selectAiProvider } from '../src/providers/ai/index.ts'
 import { mockAiProvider } from '../src/providers/ai/mock.ts'
 
@@ -14,15 +13,18 @@ test('env applies the documented defaults', () => {
   assert.deepEqual(loadEnv({ DATABASE_URL }), {
     HOST: '127.0.0.1', PORT: 3000, DATABASE_URL, SESSION_TTL_HOURS: 24,
     LOGIN_MAX_ATTEMPTS: 5, LOGIN_WINDOW_MINUTES: 15, AI_PROVIDER: 'mock',
-    SPEECH_PROVIDER: 'mock', PROVIDER_DAILY_LIMIT: 200,
+    SPEECH_PROVIDER: 'mock', OPENAI_MODEL: 'gpt-6-luna',
+    DAILY_CHAT_LIMIT_PER_USER: 100, DAILY_VOICE_SECONDS_PER_USER: 300,
   })
 })
 
 test('env names bad variables', () => {
-  const bad = { DATABASE_URL: 'http://x', PORT: '', SESSION_TTL_HOURS: '25', LOGIN_MAX_ATTEMPTS: '0', AI_PROVIDER: 'paid', SPEECH_PROVIDER: 'paid', PROVIDER_DAILY_LIMIT: '0' }
+  const bad = { DATABASE_URL: 'http://x', PORT: '', SESSION_TTL_HOURS: '25', LOGIN_MAX_ATTEMPTS: '0', AI_PROVIDER: 'paid', SPEECH_PROVIDER: 'paid', DAILY_CHAT_LIMIT_PER_USER: '0', DAILY_VOICE_SECONDS_PER_USER: '0' }
   for (const [name, value] of Object.entries(bad))
     assert.throws(() => loadEnv({ DATABASE_URL, [name]: value }), new RegExp(`: ${name}$`))
   assert.throws(() => loadEnv({}), /: DATABASE_URL$/)
+  for (const key of [{}, { OPENAI_API_KEY: ' ' }])
+    assert.throws(() => loadEnv({ DATABASE_URL, AI_PROVIDER: 'openai', ...key }), /: OPENAI_API_KEY$/)
 })
 
 test('the server refuses to start on bad env without printing values', () => {
@@ -52,17 +54,12 @@ test('the limiter keeps a bounded number of keys', () => {
 })
 
 test('the AI provider is a labelled mock', async () => {
-  assert.match(await mockAiProvider.reply({ persona: 'coach', history: [], text: 'Hi' }), /^\[Demo\]/)
+  assert.match(await mockAiProvider.reply({ persona: 'coach', history: [], text: 'Hi', settings: { replyLength: 'short', replyLanguage: 'auto', replyTone: 'balanced' } }, AbortSignal.timeout(1000)), /^\[Demo\]/)
 })
 
-test('the only selectable AI provider is the mock', () => {
-  assert.equal(selectAiProvider('mock'), mockAiProvider)
-})
-
-test('the daily provider limit resets at midnight UTC', () => {
-  let time = Date.parse('2026-12-28T23:59:00Z')
-  const limit = new DailyLimit(1, () => time)
-  assert.deepEqual([limit.take('a'), limit.take('a'), limit.take('b')], [true, false, true])
-  time = Date.parse('2026-12-29T00:00:00Z')
-  assert.equal(limit.take('a'), true)
+test('the paid provider runs only when it is named, never because a key is set', () => {
+  const select = (extra: object) => selectAiProvider(loadEnv({ DATABASE_URL, OPENAI_API_KEY: 'fake-key', ...extra }))
+  assert.equal(select({}), mockAiProvider)
+  assert.equal(select({ AI_PROVIDER: 'mock-down' }).name, 'mock-down')
+  assert.equal(select({ AI_PROVIDER: 'openai' }).name, 'openai')
 })

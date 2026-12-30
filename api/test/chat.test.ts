@@ -42,7 +42,7 @@ function assertError(response: Response, status: number, code: string) {
 }
 
 function assertMessage(message: Record<string, unknown>, role: string, text: string) {
-  assert.deepEqual(Object.keys(message).sort(), ['createdAt', 'id', 'role', 'text'])
+  assert.deepEqual(Object.keys(message).sort(), ['createdAt', 'feedback', 'id', 'role', 'starred', 'text'])
   assert.match(String(message.id), /^[0-9a-f-]{36}$/)
   assert.equal(message.role, role)
   assert.equal(message.text, text)
@@ -67,7 +67,7 @@ test('a Hinglish message returns a turn and is saved with the reply', async () =
   const reopened = await history(me.token)
   assert.equal(reopened.status, 200)
   assert.equal(reopened.get('Cache-Control'), 'no-store')
-  assert.deepEqual(reopened.body, { items: [response.body.user, response.body.assistant] })
+  assert.deepEqual(reopened.body, { items: [response.body.user, response.body.assistant], hasMore: false })
 })
 
 test('each persona keeps its own transcript', async () => {
@@ -84,7 +84,7 @@ test('another user sees, uses and deletes nothing of mine', async () => {
   await chat(me.token, { persona: 'companion', text: 'Private line' })
   const note = await addNote(me.id, 'Keys in the top drawer')
 
-  assert.deepEqual((await history(other.token)).body, { items: [] })
+  assert.deepEqual((await history(other.token)).body, { items: [], hasMore: false })
   assertError(await chat(other.token, { persona: 'companion', text: 'Hi', memoryId: note }), 404, 'NOT_FOUND')
   assert.equal(await countMessages(other.id), 0, 'nothing is saved when the note is refused')
   assert.equal((await clear(other.token)).status, 204)
@@ -144,7 +144,7 @@ test('clearing a chat removes only that persona', async () => {
   const response = await clear(me.token)
   assert.equal(response.status, 204)
   assert.equal(response.text, '')
-  assert.deepEqual((await history(me.token)).body, { items: [] })
+  assert.deepEqual((await history(me.token)).body, { items: [], hasMore: false })
   assert.equal((await history(me.token, '?persona=coach')).body.items.length, 2)
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM memories WHERE owner_id = $1', [me.id])).rows[0].n, 1)
 })

@@ -29,7 +29,14 @@ export async function findUserById(db: Db, id: string): Promise<User | undefined
   return rows[0]
 }
 
-/** Sessions, messages and memories go with the user through ON DELETE CASCADE. */
+/** Only while the old hash is still current, so two changes at once cannot both succeed. */
+export async function updatePassword(db: Db, id: string, oldHash: string, newHash: string): Promise<boolean> {
+  const { rowCount } = await db.query(
+    'UPDATE users SET password_hash = $3 WHERE id = $1 AND password_hash = $2', [id, oldHash, newHash])
+  return rowCount === 1
+}
+
+/** Everything the user owns goes with the user through ON DELETE CASCADE. */
 export async function deleteUser(db: Db, id: string): Promise<void> {
   await db.query('DELETE FROM users WHERE id = $1', [id])
 }

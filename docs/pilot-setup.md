@@ -48,7 +48,7 @@ Use fictional data only.
 removes its sessions, messages and notes.
 
 ## What the pilot does not have yet
-- Real AI and speech: needs funded provider accounts and the client's OK on cost (question 9).
+- Real AI and speech are built but off by default (`AI_PROVIDER=openai`, `SPEECH_PROVIDER=sarvam` in `api/.env`). Regular use needs funded provider accounts and the client's OK on cost (question 9).
 - Persona names and styles: client question 5.
-- The daily request limit (`PROVIDER_DAILY_LIMIT`, default 200 per user) is a placeholder.
+- The daily limits per user (`DAILY_CHAT_LIMIT_PER_USER` 100 replies, `DAILY_VOICE_SECONDS_PER_USER` 300 seconds) are placeholders.
 - HTTPS, hosting and Play Store: Phase 2.

@@ -1,17 +1,26 @@
 import type { Pool } from 'pg'
-import { deleteMemory, insertMemory, listMemories, type Note } from '../db/memories.ts'
-import { ApiError } from '../lib/errors.ts'
+import {
+  deleteMemory, insertMemory, listMemories, updateMemory, type Category, type NewNote, type Note, type NoteChange,
+} from '../db/memories.ts'
+import { ApiError, ownerRequired } from '../lib/errors.ts'
 
 export type MemoryService = ReturnType<typeof createMemoryService>
 
 export function createMemoryService(pool: Pool) {
   return {
-    save(ownerId: string, text: string): Promise<Note> {
-      return insertMemory(pool, ownerId, text)
+    save(ownerId: string, note: NewNote): Promise<Note> {
+      return ownerRequired(insertMemory(pool, ownerId, note))
     },
 
-    list(ownerId: string, search?: string): Promise<Note[]> {
-      return listMemories(pool, ownerId, search)
+    /** Chat already sent keeps the old wording, as with a deleted note. */
+    async change(ownerId: string, id: string, change: NoteChange): Promise<Note> {
+      const note = await updateMemory(pool, ownerId, id, change)
+      if (!note) throw new ApiError('NOT_FOUND', 'Note not found')
+      return note
+    },
+
+    list(ownerId: string, search?: string, category?: Category): Promise<Note[]> {
+      return listMemories(pool, ownerId, search, category)
     },
 
     /** Copies of the note already sent in chat stay in the chat history (contract 0.2). */

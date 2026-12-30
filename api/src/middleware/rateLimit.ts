@@ -1,5 +1,6 @@
-import type { RequestHandler } from 'express'
+import type { Request, RequestHandler, Response } from 'express'
 import { ApiError } from '../lib/errors.ts'
+import { currentSession } from './auth.ts'
 
 type Options = { maxAttempts: number; windowMs: number; maxKeys?: number; now?: () => number }
 
@@ -46,15 +47,22 @@ export class AttemptLimiter {
   }
 }
 
-/** Runs after validateBody, which supplies the normalized email. */
-export function limitLogin(limiter: AttemptLimiter): RequestHandler {
+function limitAttempts(limiter: AttemptLimiter, keyOf: (req: Request, res: Response) => string): RequestHandler {
   return (req, res, next) => {
-    const key = `${req.ip} ${req.body.email}`
+    const key = keyOf(req, res)
     if (!limiter.take(key)) throw new ApiError('LIMIT', 'Too many attempts. Try again later')
     res.on('finish', () => {
-      if (res.statusCode === 200) limiter.reset(key)
+      if (res.statusCode < 300) limiter.reset(key)
       else if (res.statusCode >= 500) limiter.refund(key)
     })
     next()
   }
 }
+
+/** Runs after validateBody, which supplies the normalized email. */
+export const limitLogin = (limiter: AttemptLimiter): RequestHandler =>
+  limitAttempts(limiter, req => `${req.ip} ${req.body.email}`)
+
+/** Runs after requireSession. Stops someone holding an open phone from guessing the password. */
+export const limitPasswordCheck = (limiter: AttemptLimiter): RequestHandler =>
+  limitAttempts(limiter, (_req, res) => currentSession(res).ownerId)
