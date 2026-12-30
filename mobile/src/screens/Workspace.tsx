@@ -4,6 +4,8 @@ import { colors as c } from '../theme/tokens'
 import { Chips, confirm, explain, Header, Link, Menu, Notice, ui, useTask } from '../components/ui'
 import { GoalProgress, Goals } from './Goals'
 import { Mood, MoodCard } from './Mood'
+import { HabitCard, Progress } from './Progress'
+import type { FocusSave } from '../hooks/useFocusSave'
 import { Action } from '../components/Action'
 import { ApiError, type createApi } from '../services/api'
 import { categories, type Category, type Feedback, type Goal, type Persona, type Message, type Note, type Turn } from '../types/contract'
@@ -16,11 +18,12 @@ import type { Drafts, Change } from '../services/drafts'
 import { dayLabel, findNotes, noteOrders, preview, type NoteOrder } from '../services/history'
 import Feather from '@expo/vector-icons/Feather'
 
-export type Tab = 'Home' | 'Chat' | 'Goals' | 'Memory' | 'Profile' | 'Mood'
+export type Tab = 'Home' | 'Chat' | 'Goals' | 'Memory' | 'Profile' | 'Mood' | 'Progress'
 type Props = {
   focus: Focus
   update: (focus: Focus) => void
   motion: boolean
+  saved: FocusSave
   tab: Exclude<Tab, 'Profile'>
   navigate: (tab: Tab) => void
   api: ReturnType<typeof createApi>
@@ -474,7 +477,7 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
   </View>
 }
 
-function Home({ api, drafts, edit, focus, update, motion, persona, choose, navigate, startVoice, showPreviews, openGoal }: Props &
+function Home({ api, drafts, edit, focus, update, motion, saved, persona, choose, navigate, startVoice, showPreviews, openGoal }: Props &
   { startVoice: () => void; openGoal: (goal: Goal) => void }) {
   const [goals, setGoals] = useState<Goal[]>()
   const [recent, setRecent] = useState<Partial<Record<Persona, Message>>>({})
@@ -508,7 +511,7 @@ function Home({ api, drafts, edit, focus, update, motion, persona, choose, navig
       <Text style={s.dateLabel}>{now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
       <Text style={s.title}>{greeting}</Text>
     </View>
-    <HomeTools focus={focus} update={update} motion={motion} voice={startVoice} recipient={names[persona]}
+    <HomeTools focus={focus} update={update} motion={motion} saved={saved} voice={startVoice} recipient={names[persona]}
       drafts={drafts} edit={edit} open={key => {
         if (key === 'memory') navigate('Memory')
         else { choose(key); navigate('Chat') }
@@ -537,6 +540,7 @@ function Home({ api, drafts, edit, focus, update, motion, persona, choose, navig
         })}
       </View>
     </View>
+    <HabitCard api={api} revision={revision} motion={motion} showTitles={showPreviews} open={() => navigate('Progress')} />
     <MoodCard api={api} revision={revision} open={() => navigate('Mood')} />
     {goals && <View style={s.section}>
       <View style={s.between}>
@@ -572,6 +576,7 @@ export function Workspace(props: Props) {
   useEffect(() => { if (props.tab === 'Goals') setGoalId(undefined) }, [props.tab])
   const { tab, choose, navigate, persona } = props
   if (tab === 'Mood') return <Mood api={props.api} back={() => navigate('Home')} />
+  if (tab === 'Progress') return <Progress api={props.api} motion={props.motion} back={() => navigate('Home')} />
   if (tab === 'Goals') return <Goals api={props.api} openId={goalId}
     ask={goal => { setStart({ goal }); choose('coach'); navigate('Chat') }} />
   if (tab === 'Memory') return <NoteList api={props.api} drafts={props.drafts} edit={props.edit}

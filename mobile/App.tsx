@@ -4,6 +4,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { Keyboard, Image } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { useBack } from './src/hooks/useBack'
+import { useFocusSave } from './src/hooks/useFocusSave'
 import { freshFocus } from './src/services/focus'
 import { usePreviews } from './src/hooks/usePreviews'
 import { useConsent } from './src/hooks/useConsent'
@@ -19,7 +20,7 @@ import { useAppLock, type AppLock } from './src/hooks/useAppLock'
 import * as Notifications from 'expo-notifications'
 import { useSession, type Account } from './src/hooks/useSession'
 
-type NavTab = Exclude<Tab, 'Mood'>
+type NavTab = Exclude<Tab, 'Mood' | 'Progress'>
 const icons = { Home: 'home', Chat: 'message-circle', Goals: 'target', Memory: 'bookmark', Profile: 'user' } as const
 const tabs: NavTab[] = ['Home', 'Chat', 'Goals', 'Memory', 'Profile']
 
@@ -28,6 +29,7 @@ function SignedIn({ account, typing, lock }: { account: Account; typing: boolean
   const opacity = React.useRef(new Animated.Value(1)).current
   const [motion, setMotion] = useState(false)
   const [focus, update] = useState(() => freshFocus(15))
+  const saved = useFocusSave(account.api!, focus)
   const motionAllowed = React.useRef(false)
   React.useEffect(() => {
     let pending = true
@@ -59,8 +61,8 @@ function SignedIn({ account, typing, lock }: { account: Account; typing: boolean
     Notifications.clearLastNotificationResponse()
     setTab('Mood')
   }, [opened])
-  // Mood opens from Home, so Home stays selected.
-  const shown = tab === 'Mood' ? 'Home' : tab
+  // These open from Home, so Home stays selected.
+  const shown = tab === 'Mood' || tab === 'Progress' ? 'Home' : tab
   const [persona, choose] = useState<Persona>('companion')
   const [drafts, edit] = React.useReducer(updateDraft, emptyDrafts)
   const previews = usePreviews()
@@ -71,7 +73,7 @@ function SignedIn({ account, typing, lock }: { account: Account; typing: boolean
   return <>
     <Animated.View style={[s.content, { opacity }]}>
       {tab === 'Profile' ? <Profile account={account} previews={previews} lock={lock} /> :
-        <Workspace focus={focus} update={update} motion={motion} tab={tab} navigate={setTab} persona={persona} choose={choose} api={account.api!}
+        <Workspace focus={focus} update={update} motion={motion} saved={saved} tab={tab} navigate={setTab} persona={persona} choose={choose} api={account.api!}
           drafts={drafts} edit={edit} typing={typing} fixture={account.fixture} showPreviews={previews.enabled} agree={agree} />}
     </Animated.View>
     {!typing && <View style={s.nav}>{tabs.map(t => <Pressable accessibilityRole="tab" accessibilityLabel={t}

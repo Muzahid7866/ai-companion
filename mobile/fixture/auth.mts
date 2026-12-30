@@ -128,11 +128,11 @@ export function fixture(now = Date.now, fault = '', admin?: { email: string; pas
         return send(204)
       }
       if (route === 'GET /v1/me/export') {
-        const { settings, notes, moods, goals, companion, coach } = current.space
+        const { settings, notes, moods, goals, habits, focus, companion, coach } = current.space
         const messages = [...companion.map(m => ({ ...m, persona: 'companion' })),
           ...coach.map(m => ({ ...m, persona: 'coach' }))].sort((a,b) => a.createdAt.localeCompare(b.createdAt))
         return send(200, { exportedAt: new Date(now()).toISOString(), profile: current.profile,
-          settings, messages, notes, moods, goals })
+          settings, messages, notes, moods, goals, habits, focus })
       }
       if (route === 'GET /v1/me') return send(200, current.profile)
       if (route === 'PUT /v1/me') {

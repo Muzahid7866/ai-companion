@@ -130,6 +130,22 @@ test('mobile adapter with Express, PostgreSQL 16 and mock providers', async () =
       await assert.rejects(down.chat('coach', 'Test', undefined, undefined, () => {}), failed(503))
       await a.clearChat('companion')
 
+      // Contract 0.6
+      const habit = await a.addHabit({ title: 'Walk', icon: 'walk' })
+      await a.markHabit(habit.id, today, true)
+      const [kept6] = (await a.habits(today)).items
+      assert.deepEqual([kept6.id, kept6.streak, kept6.best, kept6.total, kept6.week.at(-1)], [habit.id, 1, 1, 1, true])
+      assert.equal((await a.changeHabit(habit.id, { title: 'Walk 20 minutes' })).title, 'Walk 20 minutes')
+      await assert.rejects(b.markHabit(habit.id, today, true), failed(404))
+      await a.saveFocus(today, 25)
+      assert.deepEqual((await a.focusSummary(today)).week, [0, 0, 0, 0, 0, 0, 25])
+      const { current } = await a.review(today, -new Date().getTimezoneOffset())
+      assert.deepEqual([current.habitsDone, current.focusMinutes, current.goalsDone, current.checkIns], [1, 25, 1, 1])
+      assert.equal((await b.review(today, 0)).current.habitsDone, 0)
+      await a.markHabit(habit.id, today, false)
+      assert.equal((await a.habits(today)).items[0].total, 0)
+      await a.deleteHabit(habit.id)
+
       await a.deleteMood(today)
       await a.deleteGoal(goal.id)
       const third = await guest.login(email, password)
@@ -148,7 +164,7 @@ test('mobile adapter with Express, PostgreSQL 16 and mock providers', async () =
       await assert.rejects(reopened.notes(), failed(401))
       await assert.rejects(guest.login(email, password), failed(401))
       assert.deepEqual((await b.notes()).items, [])
-      for (const table of ['memories', 'messages', 'usage_daily']) {
+      for (const table of ['memories', 'messages', 'usage_daily', 'habits', 'focus_sessions']) {
         assert.equal((await pool.query('SELECT 1 FROM ' + table)).rowCount, 0)
       }
     } finally {

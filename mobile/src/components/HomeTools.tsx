@@ -4,6 +4,7 @@ import Feather from '@expo/vector-icons/Feather'
 import { Chips, Link, ui } from './ui'
 import { colors as c } from '../theme/tokens'
 import { clockText, freshFocus, timeLeft, toggleFocus, type Focus } from '../services/focus'
+import type { FocusSave } from '../hooks/useFocusSave'
 import type { DraftKey, Drafts, Change } from '../services/drafts'
 
 const prompts = [
@@ -21,6 +22,7 @@ type Props = {
   focus: Focus
   update: (timer: Focus) => void
   motion: boolean
+  saved: FocusSave
   drafts: Drafts
   edit: (change: Change) => void
   open: (key: DraftKey) => void
@@ -31,7 +33,7 @@ type Props = {
 const destinations = { companion: 'Companion', coach: 'Career Coach', memory: 'Saved notes' }
 const languages = [{ value: 'en', label: 'English' }, { value: 'hi', label: 'Hinglish' }] as const
 
-export function HomeTools({ focus, update, motion, drafts, edit, open, voice, recipient }: Props) {
+export function HomeTools({ focus, update, motion, saved, drafts, edit, open, voice, recipient }: Props) {
   const { width, fontScale } = useWindowDimensions()
   const stacked = width < 340 || fontScale > 1.15
   const [panel, setPanel] = useState<'timer' | 'prompts'>()
@@ -100,7 +102,12 @@ export function HomeTools({ focus, update, motion, drafts, edit, open, voice, re
         accessibilityValue={{ text: clockText(remaining) + ' remaining' }}>
         <View style={{ backgroundColor: c.accent, height: 8, width: `${100 * (1 - remaining / focus.duration)}%` }} />
       </View>
-      <Text style={ui.caption}>Switch tabs anytime. Closing the app or signing out ends the timer. No alarms.</Text>
+      <Text style={ui.caption}>Switch tabs anytime. Closing the app or signing out ends the timer. No alarms. A finished session is saved in your account.</Text>
+      {saved.state === 'saved' && !running && <Text accessibilityLiveRegion="polite" style={ui.label}>Saved to your progress.</Text>}
+      {saved.state === 'failed' && <View style={ui.between}>
+        <Text accessibilityRole="alert" style={ui.error}>Couldn’t confirm that this session was saved.</Text>
+        <Link label="Save again" onPress={saved.retry} />
+      </View>}
       <View style={ui.between}>
         <Link label={running ? 'Pause' : !remaining ? 'Start again' : started ? 'Resume' : 'Start ' + minutes + ' min'}
           onPress={() => { const time = Date.now(); setNow(time); update(toggleFocus(focus, time)) }} />

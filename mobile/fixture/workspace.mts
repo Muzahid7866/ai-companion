@@ -1,13 +1,14 @@
 import { tracker } from './tracker.mts'
+import { habits } from './habits.mts'
 ﻿import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { categories, lengths, tones, replyLanguages } from '../src/types/contract.ts'
-import type { Message, Note, Persona, Goal, Mood, Settings } from '../src/types/contract.ts'
+import type { FocusSession, HabitInfo, Message, Note, Persona, Goal, Mood, Settings } from '../src/types/contract.ts'
 
 const sample = readFileSync(join(import.meta.dirname, 'reply.mp3')).toString('base64')
 export const makeWorkspace = () => ({
-  moods: [] as Mood[], goals: [] as Goal[],
+  moods: [] as Mood[], goals: [] as Goal[], habits: [] as Array<HabitInfo & { days: string[] }>, focus: [] as FocusSession[],
   settings: { replyLength: 'short', replyLanguage: 'auto', replyTone: 'balanced' } as Settings,
   usage: { day: '', chat: 0, voice: 0 },
   companion: [] as Message[], coach: [] as Message[], notes: [] as Note[],
@@ -56,6 +57,7 @@ export function workspace(space: Space, method: string, url: URL, data: Record<s
   if (path.startsWith('/v1/moods') || path.startsWith('/v1/goals')) {
     return tracker(space, method, url, data, send, fail)
   }
+  if (/^\/v1\/(habits|focus|review)(\/|$)/.test(path)) return habits(space, method, url, data, send, fail)
   if (path === '/v1/memories' && method === 'GET') {
     const category = url.searchParams.get('category')
     const items = space.notes.filter(n => (!category || n.category === category) && n.text.toLowerCase().includes(query))

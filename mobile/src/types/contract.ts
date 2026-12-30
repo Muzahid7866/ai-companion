@@ -22,6 +22,16 @@ export type Step={id:string;text:string;done:boolean};
 export type Goal={id:string;title:string;details:string;status:GoalStatus;targetDate:string|null;createdAt:string;completedAt:string|null;steps:Step[]};
 export type GoalInput={title:string;details:string;targetDate:string|null;steps?:string[]};
 export type GoalChange=Partial<Omit<GoalInput,'steps'>>&{status?:GoalStatus};
+export const habitIcons=['star','water','walk','exercise','read','study','sleep','calm'] as const;
+export type HabitInfo={id:string;title:string;icon:typeof habitIcons[number];createdAt:string};
+/** week is the last seven days, oldest first. The last one is the asked day. */
+export type Habit=HabitInfo&{streak:number;best:number;total:number;week:boolean[]};
+export type HabitInput=Pick<HabitInfo,'title'|'icon'>;
+export type FocusSession={id:string;day:string;minutes:number;createdAt:string};
+/** week is the minutes of the last seven days, oldest first. */
+export type FocusSummary={day:string;streak:number;totalMinutes:number;totalSessions:number;week:number[]};
+export type Period={moodAverage:number|null;checkIns:number;habitsDone:number;focusMinutes:number;goalsDone:number;notesSaved:number;messagesSent:number};
+export type Review={from:string;to:string;current:Period;previous:Period};
 export const lengths=['short','medium','long'] as const;
 export const replyLanguages=['auto','English','Hindi','Hinglish'] as const;
 export const tones=['gentle','balanced','direct'] as const;

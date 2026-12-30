@@ -1,6 +1,6 @@
 import type { Persona, Session, Message, MessagePage, FoundMessage, Feedback, Turn, Note, NoteChange, Items, Mood, SavedMood,
-  MoodSummary, Goal, GoalInput, GoalChange, Step, Settings, Usage, SignIn } from '../types/contract'
-import { categories, lengths, replyLanguages, tones } from '../types/contract.ts'
+  MoodSummary, Habit, HabitInfo, HabitInput, FocusSession, FocusSummary, Period, Review, Goal, GoalInput, GoalChange, Step, Settings, Usage, SignIn } from '../types/contract'
+import { categories, habitIcons, lengths, replyLanguages, tones } from '../types/contract.ts'
 import { cleanDetails, isDirectory, isEntry, isProfile, type Details } from './profile.ts'
 
 export class ApiError extends Error {
@@ -51,6 +51,20 @@ const goal: Check<Goal> = (v): v is Goal =>
   record(v) && text(v.id) && text(v.title) && typeof v.details === 'string' && oneOf(['active', 'done', 'archived'], v.status) &&
   (v.targetDate === null || day(v.targetDate)) && date(v.createdAt) && (v.completedAt === null || date(v.completedAt)) &&
   Array.isArray(v.steps) && v.steps.every(step)
+const habitInfo: Check<HabitInfo> = (v): v is HabitInfo =>
+  record(v) && text(v.id) && text(v.title) && oneOf(habitIcons, v.icon) && date(v.createdAt)
+const week = (value: unknown, check: (item: unknown) => boolean) => Array.isArray(value) && value.length === 7 && value.every(check)
+const habit: Check<Habit> = (v): v is Habit =>
+  record(v) && habitInfo(v) && 'streak' in v && count(v.streak) && 'best' in v && count(v.best) && 'total' in v && count(v.total) &&
+  'week' in v && week(v.week, done => typeof done === 'boolean')
+const focusSession: Check<FocusSession> = (v): v is FocusSession =>
+  record(v) && text(v.id) && day(v.day) && count(v.minutes) && date(v.createdAt)
+const focusSummary: Check<FocusSummary> = (v): v is FocusSummary =>
+  record(v) && day(v.day) && count(v.streak) && count(v.totalMinutes) && count(v.totalSessions) && week(v.week, count)
+const period: Check<Period> = (v): v is Period => record(v) && average(v.moodAverage) &&
+  [v.checkIns, v.habitsDone, v.focusMinutes, v.goalsDone, v.notesSaved, v.messagesSent].every(count)
+const review: Check<Review> = (v): v is Review =>
+  record(v) && day(v.from) && day(v.to) && period(v.current) && period(v.previous)
 const settings: Check<Settings> = (v): v is Settings =>
   record(v) && oneOf(lengths, v.replyLength) && oneOf(replyLanguages, v.replyLanguage) && oneOf(tones, v.replyTone)
 const allowance = (v: unknown) => record(v) && count(v.used) && count(v.limit)
@@ -157,7 +171,7 @@ export function createApi(base: string, token: () => string | undefined, transpo
 
   // Each signed-in client outlives its screens. Reopening a tab must not read
   // stale history or submit the same draft while the first write is pending.
-  type Channel = Persona | 'notes' | 'profile' | 'customers' | 'moods' | 'goals' | 'settings' | 'security'
+  type Channel = Persona | 'notes' | 'profile' | 'customers' | 'moods' | 'goals' | 'habits' | 'focus' | 'settings' | 'security'
   const pending = new Map<Channel, Promise<void>>()
   async function write<T>(key: Channel, perform: () => Promise<T>) {
     if (pending.has(key)) throw new ApiError(409, 'WRITE_PENDING', 'Request already in progress')
@@ -172,6 +186,7 @@ export function createApi(base: string, token: () => string | undefined, transpo
     return perform()
   }
 
+  const habitPath = (id: string) => '/habits/' + encodeURIComponent(id)
   const goalPath = (id: string) => '/goals/' + encodeURIComponent(id)
 
   return {
@@ -203,6 +218,19 @@ export function createApi(base: string, token: () => string | undefined, transpo
     saveMood: (on: string, value: number, words: string) =>
       write('moods', () => request('/moods/' + on, 'PUT', 200, savedMood, { mood: value, note: words })),
     deleteMood: (on: string) => write('moods', () => request('/moods/' + on, 'DELETE', 204, empty)),
+    habits: (today: string) => read('habits', () => request('/habits?day=' + today, 'GET', 200, list(habit))),
+    addHabit: (input: HabitInput) => write('habits', () => request('/habits', 'POST', 201, habitInfo, input)),
+    changeHabit: (id: string, change: Partial<HabitInput>) =>
+      write('habits', () => request(habitPath(id), 'PATCH', 200, habitInfo, change)),
+    deleteHabit: (id: string) => write('habits', () => request(habitPath(id), 'DELETE', 204, empty)),
+    markHabit: (id: string, on: string, done: boolean) =>
+      write('habits', () => request(habitPath(id) + '/days/' + on, done ? 'PUT' : 'DELETE', 204, empty)),
+    focusSummary: (today: string) => read('focus', () => request('/focus/summary?day=' + today, 'GET', 200, focusSummary)),
+    saveFocus: (on: string, minutes: number) =>
+      write('focus', () => request('/focus', 'POST', 201, focusSession, { day: on, minutes })),
+    /** offset is minutes ahead of UTC, 330 in India. */
+    review: (today: string, offset: number) =>
+      request('/review?day=' + today + '&offset=' + offset, 'GET', 200, review),
     goals: () => read('goals', () => request('/goals', 'GET', 200, list(goal))),
     addGoal: (input: GoalInput) => write('goals', () => request('/goals', 'POST', 201, goal, input)),
     changeGoal: (id: string, change: GoalChange) => write('goals', () => request(goalPath(id), 'PATCH', 200, goal, change)),

@@ -69,6 +69,8 @@ goal context, note categories and pins, message history and search, feedback,
 settings, usage, password changes, sessions and account export. Settings are
 saved but sample replies are scripted. Use the fictional mood note `/support`
 to preview the support notice. No safety assessment runs in the fixture.
+Habits, focus sessions and the weekly review also work in the fixture. A server older
+than contract 0.6 hides the habits card and the timer works without saving.
 Demo limits reset at UTC midnight (100 text calls and 600 voice seconds).
 
 Contract 0.5 replies appear word by word. Start a message with "Yaad rakhna" or
