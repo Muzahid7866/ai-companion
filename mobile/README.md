@@ -36,6 +36,15 @@ After a timeout, check history before resending. A protected 401 signs you out.
 Contract 0.2 returns 403 WRONG_PASSWORD for a failed deletion password check.
 The fixture and client keep the session active so you can try again.
 
+## Local demo coverage
+
+The in-memory fixture supports profile, mood summaries, goals and steps, selected
+goal context, note categories and pins, message history and search, feedback,
+settings, usage, password changes, sessions and account export. Settings are
+saved but sample replies are scripted. Use the fictional mood note `/support`
+to preview the support notice. No safety assessment runs in the fixture.
+Demo limits reset at UTC midnight (100 text calls and 600 voice seconds).
+
 ## Isolated profile and admin demo on Android
 
 Use fictional records only. The Companion Demo app uses its own Android ID
@@ -63,8 +72,20 @@ Customers. Search for a name, expand the result, edit and save. Add customer
 creates a contact without a password or login. Sign out and register a separate
 fictional customer to test self-service editing. A matching email alone never
 links a contact to a login. The directory excludes administrators and private
-conversations. Contract 0.2 servers without the proposed extension show a
-profile availability notice. See CLAUDE-BACKEND.md for the required endpoints.
+conversations. Contract 0.4 supports customer profiles. Admin access remains
+a demo extension. See CLAUDE-BACKEND.md for the proposed endpoints.
+
+For an x86-64 emulator, run steps 1 and 2 above, then run these commands
+from mobile/ with one emulator running. Save any phone APK first because
+Gradle reuses the same debug output path.
+
+```powershell
+scripts\build-emulator.cmd demo emulator
+adb -e install -r android/app/build/outputs/apk/debug/app-debug.apk
+adb -e reverse tcp:3011 tcp:3011
+adb -e reverse tcp:8091 tcp:8091
+adb -e shell am start -n com.scolex.companion.demo/com.scolex.companion.MainActivity
+```
 
 ## ARM64 phone over USB
 
@@ -181,7 +202,7 @@ until Gradle exits. The APK is for local testing only.
 
 For a separately approved backend use EXPO_PUBLIC_API_BASE_URL with an HTTPS
 origin only. The adapter appends /v1. Never include keys in public variables.
-Before a real pilot, confirm v0.2, voice multipart field names, privacy terms,
+Before a real pilot, confirm the reviewed API version, voice multipart field names, privacy terms,
 provider limits, retention and deletion rules. Recheck account isolation,
 session revocation, and database cascades on the actual backend. Obtain
 client acceptance on the target phone. The fixture cannot verify those items.

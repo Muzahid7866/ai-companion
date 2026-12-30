@@ -7,7 +7,7 @@ import { blankDetails, cleanDetails, validDetails, type Entry, type ProfileData 
 
 export function fixture(now = Date.now, fault = '', admin?: { email: string; password: string }) {
   const accounts = new Map<string, { salt: string, hash: Buffer, space: ReturnType<typeof makeWorkspace>, profile: ProfileData }>()
-  const sessions = new Map<string, { email: string, expires: number }>()
+  const sessions = new Map<string, { email: string, expires: number, id: string, createdAt: string }>()
   const contacts = new Map<string, Entry>()
   function registered(p: ProfileData): Entry {
     return { id: p.id, email: p.email, createdAt: p.createdAt, source: 'registered', ...cleanDetails(p) }
@@ -60,7 +60,7 @@ export function fixture(now = Date.now, fault = '', admin?: { email: string; pas
         if (audio.size > limit) return fail(413, 'TOO_LARGE')
         duration = durationSeconds(Buffer.from(await audio.arrayBuffer()))
         for (const key of form.keys()) {
-          if (form.getAll(key).length !== 1 || !['audio','persona','memoryId'].includes(key)) return fail(400, 'INVALID_INPUT')
+          if (form.getAll(key).length !== 1 || !['audio','persona','memoryId','goalId'].includes(key)) return fail(400, 'INVALID_INPUT')
           if (key !== 'audio') data[key] = form.get(key)
         }
       }
@@ -77,7 +77,7 @@ export function fixture(now = Date.now, fault = '', admin?: { email: string; pas
         } else if (!matches(owner, password)) return fail(401, 'UNAUTHORIZED')
         const token = randomUUID()
         const expires = now() + 86400000
-        sessions.set(token, { email: owner, expires })
+        sessions.set(token, { email: owner, expires, id: randomUUID(), createdAt: new Date(now()).toISOString() })
         return send(register ? 201 : 200, { token, expiresAt: new Date(expires).toISOString() })
       }
       const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1] ?? ''
@@ -85,6 +85,43 @@ export function fixture(now = Date.now, fault = '', admin?: { email: string; pas
       if (!session || session.expires <= now()) return fail(401, 'UNAUTHORIZED')
       const current = accounts.get(session.email)
       if (!current) return fail(401, 'UNAUTHORIZED')
+      const owned = [...sessions].filter(([, item]) => item.email === session.email && item.expires > now())
+      function revokeOthers() {
+        for (const [key] of owned) if (key !== token) sessions.delete(key)
+      }
+      if (route === 'GET /v1/sessions') {
+        return send(200, { items: owned.reverse().map(([key, item]) => ({
+          id: item.id, createdAt: item.createdAt, expiresAt: new Date(item.expires).toISOString(), current: key === token,
+        })) })
+      }
+      if (route === 'DELETE /v1/sessions') {
+        revokeOthers()
+        return send(204)
+      }
+      if (route.startsWith('DELETE /v1/sessions/')) {
+        const target = owned.find(([, item]) => item.id === route.slice('DELETE /v1/sessions/'.length))
+        if (!target) return fail(404, 'NOT_FOUND')
+        sessions.delete(target[0])
+        return send(204)
+      }
+      if (route === 'PUT /v1/me/password') {
+        const { currentPassword, newPassword } = data
+        if (Object.keys(data).length !== 2 || typeof currentPassword !== 'string' ||
+          typeof newPassword !== 'string' || passwordError(newPassword)) return fail(400, 'INVALID_INPUT')
+        if (!matches(session.email, currentPassword)) return fail(403, 'WRONG_PASSWORD')
+        const salt = randomUUID()
+        current.hash = scryptSync(newPassword, salt, 32)
+        current.salt = salt
+        revokeOthers()
+        return send(204)
+      }
+      if (route === 'GET /v1/me/export') {
+        const { settings, notes, moods, goals, companion, coach } = current.space
+        const messages = [...companion.map(m => ({ ...m, persona: 'companion' })),
+          ...coach.map(m => ({ ...m, persona: 'coach' }))].sort((a,b) => a.createdAt.localeCompare(b.createdAt))
+        return send(200, { exportedAt: new Date(now()).toISOString(), profile: current.profile,
+          settings, messages, notes, moods, goals })
+      }
       if (route === 'GET /v1/me') return send(200, current.profile)
       if (route === 'PUT /v1/me') {
         if (!validDetails(data) || Object.keys(data).some(key => !['name', 'phone', 'city', 'language'].includes(key))) {

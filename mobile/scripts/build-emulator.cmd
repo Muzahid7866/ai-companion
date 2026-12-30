@@ -13,6 +13,7 @@ set "PORT=8081"
 set "DEMO_FLAG="
 if /i "%~1"=="demo" (
   set "ABI=arm64-v8a"
+  if /i "%~2"=="emulator" set "ABI=x86_64"
   set "PORT=8091"
   set "EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:3011"
   set "DEMO_FLAG=-PcompanionIsolatedDemo=true"

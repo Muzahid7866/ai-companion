@@ -7,6 +7,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
 import { test } from 'node:test'
 import { createApi, ApiError } from '../src/services/api.ts'
+import { localDay } from '../src/services/moods.ts'
 import { createApp } from '../../../companion-api/api/src/app.ts'
 import { createPool } from '../../../companion-api/api/src/db/pool.ts'
 import { mockAiProvider, mockDownAiProvider } from '../../../companion-api/api/src/providers/ai/mock.ts'
@@ -89,6 +90,46 @@ test('mobile adapter with Express, PostgreSQL 16 and mock providers', async () =
       assert.deepEqual((await reopened.messages('coach')).items, [voice.user, voice.assistant])
       await a.deleteNote(note.id)
       assert.deepEqual((await reopened.notes()).items, [])
+
+      // Contract 0.4
+      const today = localDay()
+      const kept = await a.addNote('Office wifi', 'work')
+      assert.deepEqual(await a.changeNote(kept.id, { pinned: true }), { ...kept, pinned: true })
+      const goal = await a.addGoal({ title: 'Get a job', details: '', targetDate: '2027-03-31', steps: ['Resume'] })
+      assert.equal((await a.changeStep(goal.id, goal.steps[0].id, { done: true })).steps[0].done, true)
+      const extra = (await a.addStep(goal.id, 'Apply')).steps[1]
+      assert.equal((await a.deleteStep(goal.id, extra.id)).steps.length, 1)
+      await assert.rejects(b.changeGoal(goal.id, { title: 'Mine' }), failed(404))
+      const asked = await a.chat('coach', 'What next?', undefined, goal.id)
+      assert.ok((await a.voice('coach', sample(3), undefined, goal.id)).assistant)
+      assert.equal((await a.changeMessage('coach', asked.assistant.id, { feedback: 'up' })).feedback, 'up')
+      await a.changeMessage('coach', asked.user.id, { starred: true })
+      assert.deepEqual((await a.searchMessages('coach', 'what NEXT', true)).items.map(m => m.id), [asked.user.id])
+      const before = await a.messages('coach', asked.user.id)
+      assert.deepEqual([before.items.length, before.hasMore], [2, false])
+      await a.deleteMessage('coach', asked.user.id)
+      assert.equal((await a.changeGoal(goal.id, { status: 'done' })).status, 'done')
+      assert.equal((await a.goals()).items.length, 1)
+      assert.equal((await a.saveMood(today, 4, 'Accha din')).support, null)
+      assert.match((await a.saveMood(today, 1, 'I want to die')).support, /14416/)
+      assert.equal((await a.moods(today, today)).items[0].mood, 1)
+      assert.equal((await a.moodSummary(today)).streak, 1)
+      const style = { replyLength: 'long', replyLanguage: 'Hinglish', replyTone: 'direct' }
+      assert.deepEqual(await a.saveSettings(style), style)
+      assert.deepEqual(await a.settings(), style)
+      assert.ok((await a.usage()).chatCalls.used >= 4)
+      assert.equal((await a.exportData()).goals.length, 1)
+      await a.deleteMood(today)
+      await a.deleteGoal(goal.id)
+      const third = await guest.login(email, password)
+      assert.equal((await a.signIns()).items.length, 3)
+      await a.endSignIn((await a.signIns()).items[0].id)
+      await assert.rejects(createApi(base, () => third.token).notes(), failed(401))
+      await assert.rejects(b.changePassword(password + 'x', password + 'y'), failed(403))
+      await b.changePassword(password, password + 'y')
+      await b.endOtherSignIns()
+      await guest.login('second@example.test', password + 'y')
+
       await a.logout()
       await assert.rejects(a.notes(), failed(401))
       await reopened.addNote('Cascade test')
