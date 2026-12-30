@@ -13,13 +13,16 @@ import { colors } from './src/theme/tokens'
 import { Action } from './src/components/Action'
 import { Profile } from './src/screens/Account'
 import { Welcome } from './src/screens/Welcome'
+import { Lock } from './src/screens/Lock'
+import { useAppLock, type AppLock } from './src/hooks/useAppLock'
+import * as Notifications from 'expo-notifications'
 import { useSession, type Account } from './src/hooks/useSession'
 
 type NavTab = Exclude<Tab, 'Mood'>
 const icons = { Home: 'home', Chat: 'message-circle', Goals: 'target', Memory: 'bookmark', Profile: 'user' } as const
 const tabs: NavTab[] = ['Home', 'Chat', 'Goals', 'Memory', 'Profile']
 
-function SignedIn({ account, typing }: { account: Account; typing: boolean }) {
+function SignedIn({ account, typing, lock }: { account: Account; typing: boolean; lock: AppLock }) {
   const [tab, setTab] = useState<Tab>('Home')
   const opacity = React.useRef(new Animated.Value(1)).current
   const motionAllowed = React.useRef(false)
@@ -45,6 +48,13 @@ function SignedIn({ account, typing }: { account: Account; typing: boolean }) {
     fade.start()
     return () => { fade.stop(); opacity.setValue(1) }
   }, [tab, opacity])
+  // The only notification is the daily check-in, so a tap on it opens Mood.
+  const opened = Notifications.useLastNotificationResponse()
+  React.useEffect(() => {
+    if (!opened) return
+    Notifications.clearLastNotificationResponse()
+    setTab('Mood')
+  }, [opened])
   // Mood opens from Home, so Home stays selected.
   const shown = tab === 'Mood' ? 'Home' : tab
   const [persona, choose] = useState<Persona>('companion')
@@ -56,7 +66,7 @@ function SignedIn({ account, typing }: { account: Account; typing: boolean }) {
   })
   return <>
     <Animated.View style={[s.content, { opacity }]}>
-      {tab === 'Profile' ? <Profile account={account} previews={previews} /> :
+      {tab === 'Profile' ? <Profile account={account} previews={previews} lock={lock} /> :
         <Workspace tab={tab} navigate={setTab} persona={persona} choose={choose} api={account.api!}
           drafts={drafts} edit={edit} typing={typing} fixture={account.fixture} showPreviews={previews.enabled} agree={agree} />}
     </Animated.View>
@@ -72,6 +82,7 @@ function SignedIn({ account, typing }: { account: Account; typing: boolean }) {
 
 export default function App() {
   const account = useSession()
+  const lock = useAppLock(!!account.expiresAt)
   // Edge-to-edge Android doesn't resize the window, so the app makes room for the keyboard itself.
   const [keyboard, setKeyboard] = useState(Keyboard.metrics()?.height ?? 0)
   const typing = keyboard > 0
@@ -96,7 +107,10 @@ export default function App() {
           <Text style={s.navText}>Secure storage is unavailable. Clear the local session before continuing.</Text>
           <Action label="Clear local session" loading={account.busy} onPress={account.resetStorage} />
         </View>
-        : account.expiresAt ? <SignedIn account={account} typing={typing} />
+        : account.expiresAt ? (lock.ready ? <>
+          <View style={[s.content, lock.locked && { display: 'none' }]}><SignedIn account={account} typing={typing} lock={lock} /></View>
+          {lock.locked && <Lock lock={lock} account={account} />}
+        </> : <ActivityIndicator style={s.content} color={colors.accent} />)
         : !account.ready ? <ActivityIndicator style={s.content} color={colors.white} />
         : <Welcome account={account} typing={typing} />}
     </View>

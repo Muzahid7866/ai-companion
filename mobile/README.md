@@ -36,6 +36,32 @@ After a timeout, check history before resending. A protected 401 signs you out.
 Contract 0.2 returns 403 WRONG_PASSWORD for a failed deletion password check.
 The fixture and client keep the session active so you can try again.
 
+## Pilot app that opens without Metro
+
+`scripts\build-pilot.cmd` builds a release APK with the app code inside. Add
+`all` to include the x86-64 emulator. It talks to the real API on port 3000 of
+the laptop, so the backend must be running and the phone connected by USB.
+
+```powershell
+scripts\build-pilot.cmd
+adb -d install -r android/app/build/outputs/apk/release/app-release.apk
+adb -d reverse tcp:3000 tcp:3000
+```
+
+Repeat the last command after reconnecting USB. Without the server the app
+still opens, but shows connection errors. Plain HTTP is allowed only to
+127.0.0.1. For a hosted server set `COMPANION_API_ORIGIN` to its HTTPS origin
+before building. The APK is signed with the debug key, so it can't go on Google
+Play. Code changes need a new build; use the debug app with Metro to develop.
+
+## App lock and daily reminder
+
+Both are in Profile, off by default and stored on this phone only. App lock uses
+the phone's fingerprint, face or PIN, at launch and after 30 seconds away. The
+Android recent-apps preview is not hidden. The reminder is a local notification
+without personal text, up to an hour late; signing out cancels it. Both need native code, so a debug
+app built before 30 December must be rebuilt.
+
 ## Local demo coverage
 
 The in-memory fixture supports profile, mood summaries, goals and steps, selected

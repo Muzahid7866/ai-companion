@@ -5,6 +5,7 @@ import * as SecureStore from 'expo-secure-store'
 import type { Session } from '../types/contract'
 import { ApiError, createApi } from '../services/api'
 import { consent } from './useConsent'
+import { cancelReminder } from './useReminder'
 import { createSession, StorageError, type Mode } from '../services/session'
 
 const key = 'companion.session.v1'
@@ -120,6 +121,7 @@ export function useSession() {
       try {
         await service.end(session, password)
         if (password !== undefined && session.email) await consent.forget(session.email)
+        await cancelReminder().catch(() => {})
         setSession(null)
       } catch (e) {
         if (e instanceof StorageError) {

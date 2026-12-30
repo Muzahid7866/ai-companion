@@ -1,8 +1,11 @@
 ﻿import React, { useState } from 'react'
 import Feather from '@expo/vector-icons/Feather'
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
 import type { PreviewSetting } from '../hooks/usePreviews'
-import { RowIcon, ui } from '../components/ui'
+import type { AppLock } from '../hooks/useAppLock'
+import { useReminder } from '../hooks/useReminder'
+import { reminderTimes } from '../services/reminder'
+import { Chips, Link, RowIcon, ui } from '../components/ui'
 import { Action } from '../components/Action'
 import type { Account } from '../hooks/useSession'
 import { passwordError } from '../services/validation'
@@ -56,7 +59,28 @@ function DeleteForm({ account, back }: { account: Account; back: () => void }) {
   </>
 }
 
-export function Profile({ account, previews }: { account: Account; previews: PreviewSetting }) {
+function Reminder({ disabled }: { disabled: boolean }) {
+  const reminder = useReminder()
+  return <View style={s.card}>
+    <View style={s.identity}>
+      <RowIcon name="bell" />
+      <Text style={[s.label, { flex: 1 }]}>Daily reminder</Text>
+      <Switch accessibilityLabel="Daily reminder" value={reminder.time !== null}
+        disabled={reminder.busy || disabled} onValueChange={reminder.toggle}
+        trackColor={{ true: colors.accent, false: colors.border }} />
+    </View>
+    {reminder.time !== null && <Chips label="Reminder time" options={reminderTimes} value={reminder.time}
+      disabled={reminder.busy} onChange={reminder.change} />}
+    <Text style={s.hint}>A nudge to log your mood. Your phone may show it up to an hour late. Signing out turns it off.</Text>
+    {reminder.blocked && <>
+      <ErrorText text="Notifications are off for Companion." />
+      <Link label="Open phone settings" onPress={() => void Linking.openSettings()} />
+    </>}
+    <ErrorText text={reminder.error} />
+  </View>
+}
+
+export function Profile({ account, previews, lock }: { account: Account; previews: PreviewSetting; lock: AppLock }) {
   const [deleting, setDeleting] = useState(false)
   const [directory, setDirectory] = useState(false)
   const [screen, setScreen] = useState<'replies' | 'security'>()
@@ -71,7 +95,7 @@ export function Profile({ account, previews }: { account: Account; previews: Pre
       <Text accessibilityRole="header" style={s.heading}>Profile</Text>
       <CustomerProfile account={account} openAdmin={() => setDirectory(true)} />
       <View style={[s.card, { paddingVertical: 4, gap: 0 }]}>
-        {([['replies', 'message-square', 'Replies and usage'], ['security', 'lock', 'Password and devices']] as const).map(([id, icon, label]) =>
+        {([['replies', 'message-square', 'Replies and usage'], ['security', 'key', 'Password and devices']] as const).map(([id, icon, label]) =>
           <Pressable key={id} accessibilityRole="button" disabled={account.busy} style={({ pressed }) => [s.identity, { minHeight: 60,
             paddingVertical: 8, opacity: pressed ? .55 : 1 }, id === 'security' && s.divider]}
             onPress={() => { account.resetError(); setScreen(id) }}>
@@ -91,6 +115,18 @@ export function Profile({ account, previews }: { account: Account; previews: Pre
         <ErrorText text={account.error} />
         <Action label="Sign out" loading={account.busy} onPress={account.signOut} />
       </View>
+      <View style={s.card}>
+        <View style={s.identity}>
+          <RowIcon name="lock" />
+          <Text style={[s.label, { flex: 1 }]}>App lock</Text>
+          <Switch accessibilityLabel="App lock" value={lock.enabled}
+            disabled={lock.busy || account.busy} onValueChange={next => void lock.change(next)}
+            trackColor={{ true: colors.accent, false: colors.border }} />
+        </View>
+        <Text style={s.hint}>Ask for your fingerprint, face or phone PIN when you open the app or return after 30 seconds.</Text>
+        <ErrorText text={lock.error} />
+      </View>
+      <Reminder disabled={account.busy} />
       <View style={s.card}>
         <View style={s.identity}>
           <RowIcon name={previews.enabled ? 'eye' : 'eye-off'} />
