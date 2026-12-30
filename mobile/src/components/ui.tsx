@@ -69,10 +69,12 @@ export function Header({ title, back, disabled }: { title: string; back: () => v
 }
 
 /** A row of options where one is selected. */
-export function Chips<T extends string>({ options, value, onChange, disabled, label }: {
+export function Chips<T extends string>({ options, value, onChange, disabled, label, scrollable }: {
+  scrollable?: boolean
   options: ReadonlyArray<{ value: T; label: string }>; value: T; onChange: (value: T) => void; disabled?: boolean; label: string
 }) {
-  return <View accessibilityRole="radiogroup" accessibilityLabel={label} style={ui.chips}>
+  const group = <View accessibilityRole="radiogroup" accessibilityLabel={label}
+    style={[ui.chips, scrollable && { flexWrap: 'nowrap' }]}>
     {options.map(option => {
       const selected = option.value === value
       return <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ selected, checked: selected, disabled }}
@@ -82,6 +84,8 @@ export function Chips<T extends string>({ options, value, onChange, disabled, la
       </Pressable>
     })}
   </View>
+  return scrollable ? <ScrollView horizontal keyboardShouldPersistTaps="handled"
+    showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }}>{group}</ScrollView> : group
 }
 
 export type MenuItem = { label: string; icon: Icon; onPress: () => void; danger?: boolean }

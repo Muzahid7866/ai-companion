@@ -54,7 +54,7 @@ function NoteEditor({ note, api, close, saved }: { note: Note; api: Props['api']
       <TextInput accessibilityLabel="Note text" multiline editable={!busy} value={text} onChangeText={setText}
         style={[s.input, { minHeight: 110, maxHeight: 220, textAlignVertical: 'top' }]} />
       <Text style={length > 500 ? s.error : s.caption}>{length} / 500</Text>
-      <Chips label="Category" options={categoryOptions} value={category} onChange={setCategory} disabled={busy} />
+      <Chips scrollable label="Category" options={categoryOptions} value={category} onChange={setCategory} disabled={busy} />
       <Text style={s.caption}>Copies already sent in chat keep the old text.</Text>
       <Notice text={error} />
       <Action label="Save changes" loading={busy} disabled={!changed || !length || length > 500}
@@ -108,7 +108,7 @@ function NoteList({ api, select, attach, drafts, edit }: Pick<Props, 'api' | 'dr
       <TextInput accessibilityLabel="New note" multiline style={s.input} editable={!busy}
         placeholder="Keys in the top drawer" placeholderTextColor={c.muted} value={draft}
         onChangeText={text => edit({ key: 'memory', text })} />
-      {length > 0 && <Chips label="Category" options={categoryOptions} value={category} onChange={setCategory} disabled={busy} />}
+      {length > 0 && <Chips scrollable label="Category" options={categoryOptions} value={category} onChange={setCategory} disabled={busy} />}
       <View style={s.between}>
         <Text style={length > 500 ? s.error : s.caption}>{length} / 500</Text>
         <Action label="Save note" disabled={busy || !loaded || !length || length > 500}
@@ -129,7 +129,7 @@ function NoteList({ api, select, attach, drafts, edit }: Pick<Props, 'api' | 'dr
       {query !== '' && <Link label="Clear" onPress={() => setQuery('')} />}
     </View>
     {notes.some(note => note.category && note.category !== 'general') &&
-      <Chips label="Filter by category" options={filterOptions} value={filter} onChange={setFilter} />}
+      <Chips scrollable label="Filter by category" options={filterOptions} value={filter} onChange={setFilter} />}
     {loaded && notes.length > 0 && <View style={s.between}>
       <Text style={s.caption} accessibilityLiveRegion="polite">
         {filtered.length} {filtered.length === 1 ? 'note' : 'notes'}
