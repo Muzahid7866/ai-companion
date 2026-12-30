@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
+import { GoalDate } from '../components/GoalDate'
 import { Action } from '../components/Action'
 import { Chips, confirm, Header, Link, Notice, ui, useTask } from '../components/ui'
 import { useBack } from '../hooks/useBack'
@@ -18,14 +19,18 @@ export function GoalProgress({ goal }: { goal: Goal }) {
   const percent = progress(goal)
   const due = dueLabel(goal, localDay())
   const done = goal.steps.filter(step => step.done).length
-  return <View style={{ gap: 7 }}>
+  return <View style={{ gap: 8 }}>
+    <View style={ui.between}>
+      <Text style={ui.caption}>{goal.steps.length ? done + ' of ' + goal.steps.length + ' steps' : 'No steps yet'}</Text>
+      <Text style={ui.bold}>{percent}%</Text>
+    </View>
     <View accessible accessibilityRole="progressbar" accessibilityLabel="Goal progress" accessibilityValue={{ min: 0, max: 100, now: percent }} style={ui.track}>
       <View style={{ height: 8, borderRadius: 4, width: `${percent}%`, backgroundColor: c.accent }} />
     </View>
-    <View style={ui.between}>
-      <Text style={ui.caption}>{goal.steps.length ? done + ' of ' + goal.steps.length + ' steps' : 'No steps yet'}</Text>
-      {!!due && <Text style={[ui.caption, due.includes('late') && { color: c.danger }]}>{due}</Text>}
-    </View>
+    {!!due && <View style={ui.row}>
+      <Feather name="calendar" size={14} color={due.includes('late') ? c.danger : c.muted} />
+      <Text style={[ui.caption, due.includes('late') && { color: c.danger }]}>{due}</Text>
+    </View>}
   </View>
 }
 
@@ -60,8 +65,7 @@ function GoalForm({ api, goal, close, save }: { api: Api; goal?: Goal; close: ()
       <TextInput accessibilityLabel="Goal details" multiline style={[ui.input, { maxHeight: 130 }]} editable={!busy}
         value={details} onChangeText={setDetails} placeholder="Why it matters to you" placeholderTextColor={c.muted} />
       <Text style={ui.label}>Target date (optional)</Text>
-      <TextInput accessibilityLabel="Target date, year month day" style={ui.input} editable={!busy} value={date} onChangeText={setDate}
-        placeholder="YYYY-MM-DD" placeholderTextColor={c.muted} keyboardType="numbers-and-punctuation" autoCorrect={false} />
+      <GoalDate value={date} change={setDate} disabled={busy} />
       <View style={ui.chips}>{dates.map(([label, days]) => <Pressable key={label} accessibilityRole="button" disabled={busy}
         onPress={() => setDate(shiftDay(localDay(), days))} style={ui.chip}><Text style={ui.chipText}>{label}</Text></Pressable>)}</View>
       {!goal && <>
@@ -164,11 +168,18 @@ export function Goals({ api, ask, openId }: { api: Api; ask: (goal: Goal) => voi
     <Notice text={error} />
     {!!error && <Link label="Reload goals" disabled={busy} onPress={load} />}
     {!goals && busy && <ActivityIndicator color={c.accent} />}
-    {shown && !shown.length && <Text style={ui.body}>{status === 'active' ? 'Pick one thing to work on and split it into small steps.'
-      : status === 'done' ? 'Finished goals appear here.' : 'Archived goals appear here.'}</Text>}
+    {shown && !shown.length && <View style={[ui.card, { alignItems: 'center', paddingVertical: 28 }]}>
+      <View style={ui.back}><Feather name={status === 'active' ? 'target' : status === 'done' ? 'check' : 'archive'} size={22} color={c.accent} /></View>
+      <Text style={ui.label}>{status === 'active' ? 'No active goals' : status === 'done' ? 'No completed goals' : 'No archived goals'}</Text>
+      <Text style={[ui.body, { textAlign: 'center' }]}>{status === 'active' ? 'Pick one thing to work on and split it into small steps.'
+      : status === 'done' ? 'Finished goals appear here.' : 'Archived goals appear here.'}</Text>
+    </View>}
     {shown?.map(item => <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={'Open goal ' + item.title}
       onPress={() => setOpen(item.id)} style={({ pressed }) => [ui.card, pressed && { backgroundColor: c.accentSoft }]}>
-      <Text numberOfLines={2} style={{ fontSize: 17, fontWeight: '600', color: c.ink }}>{item.title}</Text>
+      <View style={ui.row}>
+        <Text numberOfLines={2} style={{ flex: 1, fontSize: 18, fontWeight: '600', color: c.ink }}>{item.title}</Text>
+        <Feather name="chevron-right" size={18} color={c.muted} />
+      </View>
       <GoalProgress goal={item} />
     </Pressable>)}
   </ScrollView>
