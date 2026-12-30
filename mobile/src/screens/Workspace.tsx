@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, Image, Keyboard, useWindowDimensions, RefreshControl, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Alert, Image, Keyboard, RefreshControl, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native'
 import { colors as c } from '../theme/tokens'
 import { Chips, confirm, explain, Header, Link, Menu, Notice, ui, useTask } from '../components/ui'
 import { GoalProgress, Goals } from './Goals'
@@ -7,6 +7,8 @@ import { Mood, MoodCard } from './Mood'
 import { Action } from '../components/Action'
 import { ApiError, type createApi } from '../services/api'
 import { categories, type Category, type Feedback, type Goal, type Persona, type Message, type Note, type Turn } from '../types/contract'
+import { HomeTools } from '../components/HomeTools'
+import type { Focus } from '../services/focus'
 import { Voice } from '../components/Voice'
 import { useBack } from '../hooks/useBack'
 import type { Agree } from '../hooks/useConsent'
@@ -16,6 +18,9 @@ import Feather from '@expo/vector-icons/Feather'
 
 export type Tab = 'Home' | 'Chat' | 'Goals' | 'Memory' | 'Profile' | 'Mood'
 type Props = {
+  focus: Focus
+  update: (focus: Focus) => void
+  motion: boolean
   tab: Exclude<Tab, 'Profile'>
   navigate: (tab: Tab) => void
   api: ReturnType<typeof createApi>
@@ -469,7 +474,7 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
   </View>
 }
 
-function Home({ api, drafts, persona, choose, navigate, startVoice, showPreviews, openGoal }: Props &
+function Home({ api, drafts, edit, focus, update, motion, persona, choose, navigate, startVoice, showPreviews, openGoal }: Props &
   { startVoice: () => void; openGoal: (goal: Goal) => void }) {
   const [goals, setGoals] = useState<Goal[]>()
   const [recent, setRecent] = useState<Partial<Record<Persona, Message>>>({})
@@ -494,29 +499,20 @@ function Home({ api, drafts, persona, choose, navigate, startVoice, showPreviews
     return () => { current = false }
   }, [api, revision])
   const now = new Date()
-  const { width, fontScale } = useWindowDimensions()
   const greeting = now.getHours() < 12 ? 'Good morning' : now.getHours() < 17 ? 'Good afternoon' : 'Good evening'
   const latest = [...personas].sort((a,b) => (recent[b]?.createdAt ?? '').localeCompare(recent[a]?.createdAt ?? ''))
   return <ScrollView contentContainerStyle={s.home}
     refreshControl={<RefreshControl refreshing={refreshing} colors={[c.accent]}
       onRefresh={() => { setRefreshing(true); refresh(r => r + 1) }} />}>
     <View style={{ gap: 4 }}>
-      <Text style={s.caption}>{now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
+      <Text style={s.dateLabel}>{now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
       <Text style={s.title}>{greeting}</Text>
     </View>
-    <Pressable accessibilityRole="button" accessibilityLabel={'Voice note to ' + names[persona]}
-      onPress={startVoice} style={({ pressed }) => [s.voiceTile, pressed && { opacity: .85 }]}>
-      <View style={{ flex: 1, gap: 6 }}>
-        <Text style={s.voiceLabel}>Voice note</Text>
-        <Text style={{ color: '#C2CAEF', fontSize: 14 }}>{names[persona]} · 30 sec</Text>
-      </View>
-      {width >= 360 && fontScale <= 1.2 && <View style={s.wave} accessible={false}>
-        {[9,18,30,15,31,46,21,36,22,14,32,10].map((height,i) =>
-          <View key={i} style={{ height, width: 3, borderRadius: 3,
-            backgroundColor: ['#55E2D3','#62C7FB','#8787FF','#B59BFF'][Math.floor(i / 3)] }} />)}
-      </View>}
-      <View style={s.mic}><Feather name="mic" size={23} color={c.ink} /></View>
-    </Pressable>
+    <HomeTools focus={focus} update={update} motion={motion} voice={startVoice} recipient={names[persona]}
+      drafts={drafts} edit={edit} open={key => {
+        if (key === 'memory') navigate('Memory')
+        else { choose(key); navigate('Chat') }
+      }} />
     {failed && <Notice text="Couldn’t refresh everything. Pull down to try again." />}
     <View style={s.section}>
       <Text style={s.sectionTitle}>Conversations</Text>
@@ -526,7 +522,7 @@ function Home({ api, drafts, persona, choose, navigate, startVoice, showPreviews
           return <Pressable key={p} accessibilityRole="button" accessibilityLabel={'Open ' + names[p]}
             onPress={() => { choose(p); navigate('Chat') }}
             style={({ pressed }) => [s.entry, i > 0 && s.divider, pressed && { backgroundColor: c.accentSoft }]}>
-            {p === 'companion' ? <Image source={require('../../assets/companion.png')} style={s.avatar} /> :
+            {p === 'companion' ? <Image source={require('../../assets/companion-v2.png')} style={s.avatar} /> :
               <View style={[s.avatar, { backgroundColor: '#D9F4EF' }]}><Feather name="briefcase" size={21} color="#166356" /></View>}
             <View style={s.details}>
               <View style={s.between}>
@@ -601,6 +597,7 @@ const s = { ...ui, ...StyleSheet.create({
     borderRadius: 26, borderWidth: 1, borderColor: c.border, alignItems: 'center' },
   message: { flex: 1, fontSize: 15, minHeight: 46, maxHeight: 100, color: c.ink, paddingVertical: 10 },
   control: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  dateLabel: { fontSize: 13, color: c.muted },
   home: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 24, gap: 14 },
   section: { gap: 6 },
   sectionTitle: { fontSize: 18, letterSpacing: -.4, fontWeight: '700', color: c.ink },
@@ -612,11 +609,6 @@ const s = { ...ui, ...StyleSheet.create({
   entryTitle: { fontSize: 16, color: c.ink, fontWeight: '600', letterSpacing: -.25 },
   preview: { fontSize: 14, color: c.muted },
   small: { fontSize: 11, color: c.muted },
-  voiceTile: { backgroundColor: c.ink, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10, minHeight: 78 },
-  voiceLabel: { fontSize: 18, fontWeight: '700', color: c.white, letterSpacing: -.5 },
-  wave: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  mic: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#91F2E7', alignItems: 'center', justifyContent: 'center' },
-
   prompt: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 13, minHeight: 48, backgroundColor: c.accentSoft, borderRadius: 14 },
   input: { color: c.ink, backgroundColor: c.surface, minHeight: 50, maxHeight: 100,
     borderWidth: 1, borderColor: c.border, padding: 12, borderRadius: 14, fontSize: 16 },

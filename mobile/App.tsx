@@ -4,6 +4,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { Keyboard, Image } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { useBack } from './src/hooks/useBack'
+import { freshFocus } from './src/services/focus'
 import { usePreviews } from './src/hooks/usePreviews'
 import { useConsent } from './src/hooks/useConsent'
 import { emptyDrafts, updateDraft } from './src/services/drafts'
@@ -25,11 +26,14 @@ const tabs: NavTab[] = ['Home', 'Chat', 'Goals', 'Memory', 'Profile']
 function SignedIn({ account, typing, lock }: { account: Account; typing: boolean; lock: AppLock }) {
   const [tab, setTab] = useState<Tab>('Home')
   const opacity = React.useRef(new Animated.Value(1)).current
+  const [motion, setMotion] = useState(false)
+  const [focus, update] = useState(() => freshFocus(15))
   const motionAllowed = React.useRef(false)
   React.useEffect(() => {
     let pending = true
     const update = (reduced: boolean) => {
       motionAllowed.current = !reduced
+      setMotion(!reduced)
       if (reduced) opacity.setValue(1)
     }
     const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', reduced => {
@@ -67,7 +71,7 @@ function SignedIn({ account, typing, lock }: { account: Account; typing: boolean
   return <>
     <Animated.View style={[s.content, { opacity }]}>
       {tab === 'Profile' ? <Profile account={account} previews={previews} lock={lock} /> :
-        <Workspace tab={tab} navigate={setTab} persona={persona} choose={choose} api={account.api!}
+        <Workspace focus={focus} update={update} motion={motion} tab={tab} navigate={setTab} persona={persona} choose={choose} api={account.api!}
           drafts={drafts} edit={edit} typing={typing} fixture={account.fixture} showPreviews={previews.enabled} agree={agree} />}
     </Animated.View>
     {!typing && <View style={s.nav}>{tabs.map(t => <Pressable accessibilityRole="tab" accessibilityLabel={t}
@@ -98,8 +102,8 @@ export default function App() {
     style={[s.safe, signedOut && { backgroundColor: colors.navy }]}><StatusBar barStyle={signedOut ? 'light-content' : 'dark-content'} />
     <View style={[s.container, { paddingBottom: keyboard }, width > 560 && { maxWidth: 480, alignSelf: 'center', width: '100%' }]}>
       {!signedOut && <View style={[s.header, typing && { display: 'none' }]}>
-        <Image source={require('./assets/companion.png')} style={s.mark} />
-        <Text style={s.brand}>Companion</Text>
+        <Image source={require('./assets/companion-v2.png')} style={s.mark} />
+        <Text numberOfLines={1} adjustsFontSizeToFit style={s.brand}>Companion</Text>
         <Text style={s.stage}>{account.fixture ? 'Local demo' : 'Pilot'}</Text>
       </View>}
       {!account.configured ? <Text style={s.notice}>Set EXPO_PUBLIC_API_BASE_URL to a local or HTTPS origin without /v1.</Text>

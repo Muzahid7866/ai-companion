@@ -11,7 +11,7 @@ import { confirmError, emailError, passwordError } from '../services/validation'
 import { colors, space } from '../theme/tokens'
 import { useBack } from '../hooks/useBack'
 
-const logo = require('../../assets/companion.png')
+const logo = require('../../assets/companion-v2.png')
 const waves = require('../../assets/auth-waves.png')
 const gradient = require('../../assets/button-gradient.png')
 
@@ -169,7 +169,7 @@ export function Welcome({ account, typing }: { account: Account; typing: boolean
             <Feather name="arrow-left" size={22} color={colors.white} />
           </Pressable>}
           <Image source={logo} style={s.mark} accessible={false} />
-          <Text style={s.brand}>Companion</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={s.brand}>Companion</Text>
           {account.fixture && <Text style={s.stage}>Demo · Fictional data</Text>}
         </View>
         {!typing && <Animated.View style={slide}>
@@ -196,7 +196,7 @@ const s = StyleSheet.create({
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
   back: { width: 48, height: 48, marginLeft: -14, marginRight: -8, alignItems: 'center', justifyContent: 'center' },
   mark: { width: 36, height: 36, borderRadius: 11 },
-  brand: { flexGrow: 1, flexShrink: 0, fontSize: 21, fontWeight: '700', letterSpacing: -.5, color: colors.white },
+  brand: { flex: 1, fontSize: 21, fontWeight: '700', letterSpacing: -.5, color: colors.white },
   stage: { flexShrink: 1, fontSize: 12, fontWeight: '600', color: colors.white, backgroundColor: 'rgba(13,19,41,.72)',
     paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, overflow: 'hidden' },
   heading: { fontSize: 34, lineHeight: 41, letterSpacing: -1.1, fontWeight: '800', color: colors.white },
