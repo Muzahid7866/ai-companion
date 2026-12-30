@@ -1,3 +1,4 @@
+import { REMEMBER } from '../../lib/reply.ts'
 import type { Persona, ReplySettings } from './port.ts'
 
 /** PROVISIONAL wording: names, styles and languages wait for the client's answer to question 5. */
@@ -38,9 +39,12 @@ const TONE: Record<ReplySettings['replyTone'], string> = {
   direct: 'Be direct and get to the point, while staying kind.',
 }
 
+const SUGGEST = `If the user's latest message states a lasting personal fact, preference, plan or place of a thing that would be useful weeks later, add one last line: ${REMEMBER} followed by that fact as one short sentence in the user's language. The app then asks the user whether to save it as a note, so do not say that you saved or will remember it. Most messages need no such line. Never add it for passwords, card, bank or ID numbers, for health, crisis or passing feelings, for private facts about other people, or for something in an attached note.`
+
 /** The safety rules come last, so no preference overrides them. */
 export const personaPrompt = (persona: Persona, settings: ReplySettings): string => [
   STYLE[persona],
   [LENGTH[settings.replyLength], LANGUAGE[settings.replyLanguage], TONE[settings.replyTone]].join('\n'),
+  SUGGEST,
   SHARED,
 ].join('\n\n')

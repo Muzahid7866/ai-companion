@@ -14,6 +14,7 @@ export function chatRoutes(auth: AuthService, chat: ChatService): Router {
   const session = requireSession(auth)
   return Router()
     .post('/chat', session, validateBody(chatSchema), controller.send)
+    .post('/chat/stream', session, validateBody(chatSchema), controller.stream)
     .post('/voice', session, voiceUpload(voiceFieldsSchema), controller.voice)
     .get('/messages', session, validateQuery(historyQuerySchema), controller.history)
     .get('/messages/search', session, validateQuery(messageSearchSchema), controller.search)

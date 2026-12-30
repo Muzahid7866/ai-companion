@@ -13,6 +13,33 @@ const answerSchema = z.object({
   })),
 })
 
+const eventSchema = z.object({ type: z.string(), delta: z.unknown().optional() })
+
+/** Reads the server-sent events of a streamed answer. An answer that stops without a final event is a failure. */
+async function readStream(response: Response, onText: (piece: string) => void): Promise<string> {
+  if (!response.body) throw new Error('OpenAI sent no stream')
+  const decoder = new TextDecoder()
+  let waiting = ''
+  let answer = ''
+  for await (const bytes of response.body) {
+    waiting += decoder.decode(bytes, { stream: true })
+    const lines = waiting.split('\n')
+    waiting = lines.pop()!
+    for (const line of lines) {
+      if (!line.startsWith('data:')) continue
+      const data = line.slice(5).trim()
+      if (!data || data === '[DONE]') continue
+      const { type, delta } = eventSchema.parse(JSON.parse(data))
+      if ((type === 'response.output_text.delta' || type === 'response.refusal.delta') && typeof delta === 'string') {
+        answer += delta
+        onText(delta)
+      } else if (type === 'response.completed' || type === 'response.incomplete') return answer.trim()
+      else if (type === 'response.failed' || type === 'error') throw new Error('OpenAI stream failed')
+    }
+  }
+  throw new Error('OpenAI stream ended early')
+}
+
 /**
  * PAID: every reply is billed. Uses the OpenAI Responses API. Runs only when AI_PROVIDER=openai.
  * Errors carry the HTTP status but never the response body, which can repeat the user's words.
@@ -20,7 +47,7 @@ const answerSchema = z.object({
 export function createOpenAiProvider({ apiKey, model, fetch: send = fetch }: Options): AiProvider {
   return {
     name: 'openai',
-    async reply({ persona, history, text, note, goal, settings }, signal) {
+    async reply({ persona, history, text, note, goal, settings }, signal, onText) {
       const content = [
         ...(note === undefined ? [] : [`Saved note I attached: "${note}"`]),
         ...(goal === undefined ? [] : [`Goal I attached:\n${goal}`]),
@@ -39,8 +66,10 @@ export function createOpenAiProvider({ apiKey, model, fetch: send = fetch }: Opt
           store: false, // stored by default otherwise
           reasoning: { effort: 'low' },
           max_output_tokens: 2000, // includes reasoning
+          ...(onText ? { stream: true } : {}),
         }),
       }))
+      if (onText) return readStream(response, onText)
       const { output } = answerSchema.parse(await response.json())
       return output.filter(item => item.type === 'message').flatMap(item => item.content ?? [])
         .map(part => part.text ?? part.refusal ?? '').join('').trim()

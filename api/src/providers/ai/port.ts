@@ -24,6 +24,9 @@ export type ReplyRequest = {
 /** Every AI provider implements this. Nothing may fall back to a paid provider automatically. */
 export interface AiProvider {
   readonly name: string
-  /** The signal aborts when the request runs out of time; pass it to fetch so a paid call stops. */
-  reply(request: ReplyRequest, signal: AbortSignal): Promise<string>
+  /**
+   * The signal aborts when the request runs out of time; pass it to fetch so a paid call stops.
+   * With onText, a provider that can stream passes on each new piece. It always resolves to the whole answer.
+   */
+  reply(request: ReplyRequest, signal: AbortSignal, onText?: (piece: string) => void): Promise<string>
 }

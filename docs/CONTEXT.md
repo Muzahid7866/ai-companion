@@ -1,6 +1,6 @@
 # Project context — read this first
 
-Last updated 29 Dec 2026. Keep it short and current: when a decision or status changes, edit this file in the same commit.
+Last updated 30 Dec 2026. Keep it short and current: when a decision or status changes, edit this file in the same commit.
 
 ## What this is
 Companion: an Android AI companion app for a freelance client. Phase 1 is a local-laptop pilot (see `Client-Scope.txt`): email + password sign-in, two personas (Companion and Career Coach), English/Hinglish text chat, 30-second voice notes, and notes the user saves and deletes themselves.
@@ -27,10 +27,12 @@ Read only the files for your task; there is no need to scan the whole project.
 Checks: `npm run typecheck` and `npm test` in `api/` and in `mobile/`; `npm run test:backend` in `mobile/` runs the app's client against the real API code.
 
 ## Decisions
-- **Contract:** `docs/api.md` is the source of truth. Muzahid chose this Phase 1 contract on 28 Dec over a larger MVP draft (OTP login, automatic memory, streaming, subscriptions), which is now Phase 2. Current version: **0.4**.
+- **Contract:** `docs/api.md` is the source of truth. Muzahid chose this Phase 1 contract on 28 Dec over a larger MVP draft (OTP login, automatic memory, streaming, subscriptions), which is now Phase 2. Current version: **0.5**.
 - **Contract 0.2 changes (merged in PR #1):** `DELETE /v1/me` with a wrong password returns `403 WRONG_PASSWORD` and the session stays valid. Unexpected server failures return `500 INTERNAL`. `503 PROVIDER_DOWN` is only for AI and speech providers.
 - **Contract 0.3 (29 Dec, approved by Muzahid):** `GET /v1/me` and `PUT /v1/me` for name, phone, city and language. The admin directory is held until the client approves it in writing.
 - **Contract 0.4 (29 Dec, features chosen by Claude at Muzahid's request):** mood check-ins, goals, note edit/pin/category, message paging/search/star/feedback, reply settings, usage, export, password change and session list. Backend first; Codex builds the screens. These go beyond the client's Phase 1 estimate, so agree cost and timeline in writing before promising them. Moods never go to the AI; a goal goes only when the user attaches it, and the AI notice in the app must mention goals before `goalId` is used.
+- **Contract 0.5 (30 Dec, asked for by Muzahid):** `POST /v1/chat/stream` shows the reply while it is written, and a Turn can carry a `suggestion`, one fact the app offers to save as a note. It uses the same AI call as the reply and nothing is saved without a tap. Tested with the mock provider only; the OpenAI stream is tested against recorded event shapes, not live.
+- **Mobile-only additions (30 Dec):** app lock, daily reminder and a release APK that opens without Metro (`mobile/scripts/build-pilot.cmd`). Lock, reminder, streaming and suggestions are beyond the Phase 1 estimate, so agree cost and timeline with the client in writing.
 - **Ownership:** Codex owns `mobile/`. Claude owns `api/` and `db/`. `docs/` is shared; a contract change goes in its own PR with a version bump and matching changes on both sides. Muzahid reviews and merges.
 - **Stack:** Expo SDK 56 + TypeScript (mobile); Node 24 + Express 5 + TypeScript run directly by Node, zod, pg, argon2 (api); PostgreSQL 16 in Docker with numbered SQL migrations (db). No ORM.
 - **Security rules:** owner id only from the session; Argon2id passwords; store only SHA-256 token digests; mobile keeps the token in `expo-secure-store`; never log bodies, passwords, tokens, chat or voice; only `.env.example` files in Git.
@@ -69,4 +71,4 @@ Checks: `npm run typecheck` and `npm test` in `api/` and in `mobile/`; `npm run 
 - Full pilot setup and demo script: `docs/pilot-setup.md`. Details in `db/README.md` and `api/README.md`. Tests create and empty a separate `companion_test` database.
 
 ## Phase 2 (outside the current scope)
-OTP login, automatic memory with vector search, streaming replies, subscriptions and admin panel, public hosting and Play Store launch, real-time voice and video calls, biometric lock, password vault, iOS. Each needs written cost and timeline approval from the client.
+OTP login, automatic memory with vector search, subscriptions and admin panel, public hosting and Play Store launch, real-time voice and video calls, password vault, iOS. Each needs written cost and timeline approval from the client.

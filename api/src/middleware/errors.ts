@@ -16,9 +16,15 @@ function toApiError(error: unknown): ApiError {
   return new ApiError('INTERNAL', 'Something went wrong. Please try again')
 }
 
+/** The contract's error body. Unexpected failures are logged here. */
+export function describeError(error: unknown, method: string) {
+  const { status, code, message } = toApiError(error)
+  if (!(error instanceof ApiError) && status >= 500) logError(`${method} request failed`, error)
+  return { status, body: { error: { code, message } } }
+}
+
 export const handleErrors: ErrorRequestHandler = (error, req, res, next) => {
   if (res.headersSent) return next(error)
-  const { status, code, message } = toApiError(error)
-  if (!(error instanceof ApiError) && status >= 500) logError(`${req.method} request failed`, error)
-  res.status(status).json({ error: { code, message } })
+  const { status, body } = describeError(error, req.method)
+  res.status(status).json(body)
 }

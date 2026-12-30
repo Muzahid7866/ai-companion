@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { MessageChange, MessageSearch } from '../db/messages.ts'
 import { notEmpty, requiredText } from '../lib/fields.ts'
 import { currentSession } from '../middleware/auth.ts'
+import { describeError } from '../middleware/errors.ts'
 import { pathId } from '../middleware/params.ts'
 import { uploaded } from '../middleware/upload.ts'
 import { validatedQuery } from '../middleware/validate.ts'
@@ -40,6 +41,26 @@ export function createChatController(chat: ChatService) {
     res.status(201).json(await chat.send(currentSession(res).ownerId, persona, text, chosen))
   }
 
+  /**
+   * One JSON object per line. Until the first line is sent, failures are ordinary error answers.
+   * If the app goes away the turn is still finished and saved, as with POST /chat.
+   */
+  const stream: RequestHandler = async (req, res) => {
+    const { persona, text, ...chosen } = req.body as ChatInput
+    const line = (value: object) => {
+      if (!res.headersSent) res.status(200).type('application/x-ndjson')
+      if (!res.destroyed) res.write(JSON.stringify(value) + '\n')
+    }
+    try {
+      const turn = await chat.send(currentSession(res).ownerId, persona, text, chosen, text => line({ type: 'text', text }))
+      line({ type: 'done', turn })
+    } catch (error) {
+      if (!res.headersSent) throw error
+      line({ type: 'error', ...describeError(error, req.method).body })
+    }
+    res.end()
+  }
+
   const voice: RequestHandler = async (_req, res) => {
     const { fields: { persona, ...chosen }, audio, seconds } = uploaded<VoiceFields>(res)
     res.status(201).json(await chat.sendVoice(currentSession(res).ownerId, persona, audio, seconds, chosen))
@@ -69,5 +90,5 @@ export function createChatController(chat: ChatService) {
     res.status(204).end()
   }
 
-  return { send, voice, history, search, change, remove, clear }
+  return { send, stream, voice, history, search, change, remove, clear }
 }

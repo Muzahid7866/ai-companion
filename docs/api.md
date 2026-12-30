@@ -1,4 +1,4 @@
-# Contract 0.4 • pending review
+# Contract 0.5 • pending review
 Prefix /v1. JSON unless stated. UUID ids, UTC ISO timestamps, nonblank trimmed strings, reject unknown fields. Success 200 except where specified. Authorization Bearer opaque token required except register and login. Session expires after 24 hours. Scope every query to session owner. Return 404 for another owner's resource.
 
 | Method and path | Input | Output |
@@ -10,6 +10,7 @@ Prefix /v1. JSON unless stated. UUID ids, UTC ISO timestamps, nonblank trimmed s
 |PUT /me|Details (all four fields)|Profile|
 |DELETE /me|{password} recheck before removal|204 cascade; wrong password 403 WRONG_PASSWORD, session kept|
 |POST /chat|{persona,text,memoryId?,goalId?}|201 Turn|
+|POST /chat/stream|same as POST /chat|200 application/x-ndjson, see Streaming|
 |GET /messages|query persona, optional before (message id)|{items:Message[],hasMore} latest 50 ascending; with before, the 50 just before that message|
 |GET /messages/search|query q and/or starred=true, optional persona|{items:FoundMessage[]} newest first, at most 50|
 |PATCH /messages/{id}|{starred?,feedback?}|Message|
@@ -40,7 +41,7 @@ Prefix /v1. JSON unless stated. UUID ids, UTC ISO timestamps, nonblank trimmed s
 |DELETE /sessions|none|204 revoke all except current|
 |DELETE /sessions/{id}|none|204 revoke that one|
 
-Persona is companion or coach. Message = {id,role,text,createdAt,starred,feedback}, role user or assistant, feedback up, down or null (only assistant messages can get feedback, otherwise 400). FoundMessage = Message plus persona. Turn = {user:Message,assistant:Message}. Note = {id,text,createdAt,category,pinned}, category general (default), personal, work, study, home or ideas. Details = {name,phone,city,language}. Profile = Details plus {id,email,createdAt,role}. name and city are up to 80 characters without control characters. phone allows a leading plus, spaces, parentheses and hyphens, with 7–15 digits. An empty name, phone or city means not set. language is English, Hindi or Hinglish (default English) and is only a stored preference. role is always customer in 0.4. User text or transcript up to 2000 characters. Voice returns transcript as user.text. Save both messages atomically after provider success. Never persist audio. One exception to a complete voice reply: when the transcript gets the fixed crisis-helpline reply and speech synthesis fails, the answer is still 201 with audioBase64 "" (empty), and the app shows the text without playback. Any other speech failure is 503 PROVIDER_DOWN and saves nothing. Include only the selected owned note, the selected owned goal with its steps, the reply settings and current persona's last 10 messages in model context. Changing or deleting notes and goals does not erase prior chat copies. Inform users before provider processing.
+Persona is companion or coach. Message = {id,role,text,createdAt,starred,feedback}, role user or assistant, feedback up, down or null (only assistant messages can get feedback, otherwise 400). FoundMessage = Message plus persona. Turn = {user:Message,assistant:Message,suggestion?:string}. Note = {id,text,createdAt,category,pinned}, category general (default), personal, work, study, home or ideas. Details = {name,phone,city,language}. Profile = Details plus {id,email,createdAt,role}. name and city are up to 80 characters without control characters. phone allows a leading plus, spaces, parentheses and hyphens, with 7–15 digits. An empty name, phone or city means not set. language is English, Hindi or Hinglish (default English) and is only a stored preference. role is always customer in 0.5. User text or transcript up to 2000 characters. Voice returns transcript as user.text. Save both messages atomically after provider success. Never persist audio. One exception to a complete voice reply: when the transcript gets the fixed crisis-helpline reply and speech synthesis fails, the answer is still 201 with audioBase64 "" (empty), and the app shows the text without playback. Any other speech failure is 503 PROVIDER_DOWN and saves nothing. Include only the selected owned note, the selected owned goal with its steps, the reply settings and current persona's last 10 messages in model context. Changing or deleting notes and goals does not erase prior chat copies. Inform users before provider processing.
 
 Every PATCH needs at least one field; a missing field stays as it is.
 
@@ -50,7 +51,13 @@ Goals: title up to 120 characters, details up to 500, targetDate a date or null,
 
 Settings = {replyLength: short|medium|long, replyLanguage: auto|English|Hindi|Hinglish, replyTone: gentle|balanced|direct}, default short, auto, balanced. They change the wording asked from the AI model, not the fixed crisis reply. A voice reply is medium at most. They are separate from language in Profile. Usage = {chatCalls:{used,limit},voiceSeconds:{used,limit},resetsAt}, for the current UTC day. Export = {exportedAt,profile,settings,messages:FoundMessage[],notes,moods,goals}, oldest message first. Session = {id,createdAt,expiresAt,current}; device names are not stored.
 
+Suggestion: suggestion is present only when the AI thinks one fact from the user's message is worth keeping. It is up to 500 characters. The app asks the user, and saves it with POST /memories only if they agree. The server never saves it, does not store it with the messages, and leaves it out when a saved note already contains it. It is never sent with the fixed crisis reply. It comes from the same AI call as the reply, so nothing extra is sent to the provider or counted.
+
+Streaming: POST /chat/stream answers with one JSON object per line. {type:"text",text} adds a piece to the reply; there may be none. Then exactly one last line: {type:"done",turn:Turn} or {type:"error",error:{code,message}}. The turn holds the final text, so the app replaces what it showed. A failure before the first line is an ordinary error with its own status, and after it the status is already 200. A failed or cut-off reply is not saved. If the app disconnects, the server still finishes and saves the turn, so check the history before sending again. Limits, the 15 second deadline and the error codes are those of POST /chat.
+
 Errors = {error:{code,message}}. Map 400 INVALID_INPUT, 401 UNAUTHORIZED (missing, invalid or expired session; wrong login credentials), 403 WRONG_PASSWORD (only DELETE /me and PUT /me/password, the session stays valid), 404 NOT_FOUND, 409 EMAIL_TAKEN, 413 TOO_LARGE, 429 LIMIT, 500 INTERNAL (unexpected server failure such as the database), 503 PROVIDER_DOWN (AI or speech provider only). Do not auto-retry writes. Hash passwords with Argon2id and store only session token digests. Enforce login throttling and provider budget before live use.
+
+Changes in 0.5: POST /chat/stream, and the optional suggestion in a Turn (also for voice). Nothing else changed, so a 0.4 client that ignores unknown fields keeps working.
 
 Changes in 0.4: message paging, search, star, feedback and single delete; note edit, category and pin; moods; goals; reply settings; usage; export; password change; session list. All fields added to 0.3 answers are extra ones and all new inputs are optional, so a 0.3 client that ignores unknown fields keeps working. DELETE /me and PUT /me/password share a limit on wrong passwords and then return 429 LIMIT.
 

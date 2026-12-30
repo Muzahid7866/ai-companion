@@ -1,6 +1,6 @@
 import type { Pool } from 'pg'
 import { findGoal, type Goal } from '../db/goals.ts'
-import { findMemoryText } from '../db/memories.ts'
+import { findMemoryText, listMemories } from '../db/memories.ts'
 import {
   deleteMessage, deleteMessages, findMessageSeq, insertMessage, latestMessages, searchMessages, updateMessage,
   type FoundMessage, type Message, type MessageChange, type MessageSearch,
@@ -11,6 +11,7 @@ import { refundUsage, takeUsage, type UsageLimits } from '../db/usage.ts'
 import { CRISIS_REPLY, isCrisis } from '../lib/crisis.ts'
 import { ApiError, ownerRequired } from '../lib/errors.ts'
 import { logError } from '../lib/log.ts'
+import { parseReply, visibleText, type Reply } from '../lib/reply.ts'
 import type { AiProvider, Persona, ReplySettings } from '../providers/ai/port.ts'
 import type { SpeechProvider } from '../providers/speech/port.ts'
 
@@ -26,7 +27,8 @@ const SEARCH_MESSAGES = 50
  */
 const PROVIDER_TIMEOUT_MS = 15_000
 
-export type Turn = { user: Message; assistant: Message }
+/** suggestion is a note the app may offer to save. It is not stored with the messages. */
+export type Turn = { user: Message; assistant: Message; suggestion?: string }
 export type MessagePage = { items: Message[]; hasMore: boolean }
 /** Items the user attached to this one message. */
 export type Attached = { memoryId?: string | undefined; goalId?: string | undefined }
@@ -114,20 +116,28 @@ export function createChatService(pool: Pool, { ai, speech, limits, timeoutMs = 
 
   async function reply(
     signal: AbortSignal, ownerId: string, persona: Persona, text: string, attached: AttachedText, spoken: boolean,
-  ): Promise<string> {
+    onText?: (text: string) => void,
+  ): Promise<Reply> {
     const settings = await replySettings(ownerId, spoken)
     const history = (await latestMessages(pool, ownerId, persona, CONTEXT_MESSAGES))
       .map(({ role, text }) => ({ role, text }))
     const request = { persona, history, text, settings, ...attached }
-    return callProvider(`ai/${ai.name}`, signal, () => ai.reply(request, signal), nonblank)
+    // A provider that keeps sending after the deadline must not reach the app.
+    const show = onText && visibleText(piece => { if (!signal.aborted) onText(piece) })
+    const answer = parseReply(await callProvider(`ai/${ai.name}`, signal, () => ai.reply(request, signal, show),
+      value => nonblank(value) && parseReply(value).text !== ''))
+    if (answer.suggestion === undefined) return answer
+    const saved = await listMemories(pool, ownerId, answer.suggestion)
+    return saved.length ? { text: answer.text } : answer
   }
 
   /** Both messages are saved together, and only after every provider answered. */
-  function saveTurn(ownerId: string, persona: Persona, text: string, answer: string): Promise<Turn> {
-    return ownerRequired(transaction(pool, async client => ({
+  async function saveTurn(ownerId: string, persona: Persona, text: string, { text: answer, suggestion }: Reply): Promise<Turn> {
+    const turn = await ownerRequired(transaction(pool, async client => ({
       user: await insertMessage(client, ownerId, persona, 'user', text),
       assistant: await insertMessage(client, ownerId, persona, 'assistant', answer),
     })))
+    return suggestion === undefined ? turn : { ...turn, suggestion }
   }
 
   function speak(signal: AbortSignal, text: string): Promise<Buffer> {
@@ -141,11 +151,14 @@ export function createChatService(pool: Pool, { ai, speech, limits, timeoutMs = 
   }
 
   return {
-    async send(ownerId: string, persona: Persona, text: string, chosen: Attached = {}): Promise<Turn> {
+    /** With onText, the reply is also passed on piece by piece. It is still saved only when complete. */
+    async send(
+      ownerId: string, persona: Persona, text: string, chosen: Attached = {}, onText?: (text: string) => void,
+    ): Promise<Turn> {
       const attached = await attachedText(ownerId, chosen)
       // No provider and no daily limit stands between the user and the helpline.
-      const answer = isCrisis(text) ? CRISIS_REPLY
-        : await limited(ownerId, 0, signal => reply(signal, ownerId, persona, text, attached, false))
+      const answer = isCrisis(text) ? { text: CRISIS_REPLY }
+        : await limited(ownerId, 0, signal => reply(signal, ownerId, persona, text, attached, false, onText))
       return saveTurn(ownerId, persona, text, answer)
     },
 
@@ -160,9 +173,9 @@ export function createChatService(pool: Pool, { ai, speech, limits, timeoutMs = 
         const transcript = heard.trim()
         if ([...transcript].length > 2000) throw new ApiError('INVALID_INPUT', 'The recording is too long')
         if (isCrisis(transcript))
-          return { transcript, answer: CRISIS_REPLY, spoken: await speakCrisisReply(signal) }
+          return { transcript, answer: { text: CRISIS_REPLY }, spoken: await speakCrisisReply(signal) }
         const answer = await reply(signal, ownerId, persona, transcript, attached, true)
-        return { transcript, answer, spoken: await speak(signal, answer) }
+        return { transcript, answer, spoken: await speak(signal, answer.text) }
       })
       const turn = await saveTurn(ownerId, persona, transcript, answer)
       return { ...turn, audioBase64: spoken.toString('base64') }
