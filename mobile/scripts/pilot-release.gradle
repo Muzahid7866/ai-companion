@@ -1,0 +1,9 @@
+gradle.beforeProject { p ->
+  if (p.path == ':app') {
+    p.plugins.withId('com.android.application') {
+      def dir = new File(p.rootDir, '../scripts/pilot-release')
+      p.android.sourceSets.release.manifest.srcFile(new File(dir, 'AndroidManifest.xml'))
+      p.android.sourceSets.release.res.srcDir(new File(dir, 'res'))
+    }
+  }
+}

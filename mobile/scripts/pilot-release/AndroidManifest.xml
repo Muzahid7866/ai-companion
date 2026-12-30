@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application android:networkSecurityConfig="@xml/pilot_network">
+    <meta-data android:name="expo.modules.notifications.default_notification_icon" android:resource="@drawable/ic_reminder"/>
+  </application>
+</manifest>
