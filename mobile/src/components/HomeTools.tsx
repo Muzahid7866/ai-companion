@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Alert, Animated, AppState, ImageBackground, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { Chips, Link, ui } from './ui'
-import { colors as c } from '../theme/tokens'
+import { colors as c, type } from '../theme/tokens'
 import { clockText, freshFocus, timeLeft, toggleFocus, type Focus } from '../services/focus'
 import type { FocusSave } from '../hooks/useFocusSave'
 import type { DraftKey, Drafts, Change } from '../services/drafts'
@@ -19,6 +19,8 @@ const prompts = [
 ] as const
 
 type Props = {
+  greeting: string
+  date: string
   focus: Focus
   update: (timer: Focus) => void
   motion: boolean
@@ -33,7 +35,7 @@ type Props = {
 const destinations = { companion: 'Companion', coach: 'Career Coach', memory: 'Saved notes' }
 const languages = [{ value: 'en', label: 'English' }, { value: 'hi', label: 'Hinglish' }] as const
 
-export function HomeTools({ focus, update, motion, saved, drafts, edit, open, voice, recipient }: Props) {
+export function HomeTools({ greeting, date, focus, update, motion, saved, drafts, edit, open, voice, recipient }: Props) {
   const { width, fontScale } = useWindowDimensions()
   const stacked = width < 340 || fontScale > 1.15
   const [panel, setPanel] = useState<'timer' | 'prompts'>()
@@ -66,7 +68,7 @@ export function HomeTools({ focus, update, motion, saved, drafts, edit, open, vo
     show.start()
     return () => { show.stop(); reveal.setValue(1) }
   }, [panel, motion, reveal])
-  const card = [ui.card, { opacity: reveal, transform: [{ translateY:
+  const card = [ui.card, s.below, { opacity: reveal, transform: [{ translateY:
     reveal.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }] }]
 
   function usePrompt(key: DraftKey, text: string) {
@@ -80,60 +82,75 @@ export function HomeTools({ focus, update, motion, saved, drafts, edit, open, vo
 
   const status = !started ? 'Focus timer' : !remaining ? 'Session complete' : running ? 'Focusing' : 'Paused'
   const minutes = focus.duration / 60000
-  return <View style={{ gap: 10 }}>
-    <ImageBackground source={require('../../assets/twilight.png')} style={s.hero} accessible={false}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: panel === 'timer' }}
-        onPress={() => setPanel(panel === 'timer' ? undefined : 'timer')} style={s.banner}>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={s.title}>{status}</Text>
-          <Text style={s.subtitle}>{started ? clockText(remaining) : '5, 15 or 25 minutes'}</Text>
+  const command = running ? 'Pause' : !remaining ? 'Start again' : started ? 'Resume' : 'Start ' + minutes + ' minute focus session'
+  const toggle = () => { const time = Date.now(); setNow(time); update(toggleFocus(focus, time)) }
+  return <View style={{ gap: 16 }}>
+    <ImageBackground source={require('../../assets/alpine.png')} resizeMode="cover" style={s.hero} accessible={false}>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(6,14,41,.21)" }]} />
+      <View style={{ gap: 4 }}>
+        <Text style={s.caption}>{date}</Text>
+        <Text accessibilityRole="header" style={s.greeting}>{greeting}</Text>
+      </View>
+      <View style={s.glass}>
+        <View style={s.timer}>
+          <Pressable accessibilityRole="button" accessibilityLabel={status + ', ' + clockText(remaining) + '. Timer options'}
+            accessibilityState={{ expanded: panel === 'timer' }} onPress={() => setPanel(panel === 'timer' ? undefined : 'timer')}
+            style={({ pressed }) => [{ flex: 1 }, pressed && { opacity: .7 }]}>
+            <View style={s.status}>
+              <Text style={s.caption}>{status}</Text>
+              <Feather name={panel === 'timer' ? 'chevron-up' : 'chevron-down'} color={c.onDark} size={16} />
+            </View>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={s.time}>{clockText(remaining)}</Text>
+          </Pressable>
+          <View>
+            <Animated.View style={[s.halo, { opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0, .28] }),
+              transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.35] }) }] }]} />
+            <Pressable accessibilityRole="button" accessibilityLabel={command} onPress={toggle}
+              style={({ pressed }) => [s.play, pressed && { opacity: .8 }]}>
+              <Feather name={running ? 'pause' : remaining ? 'play' : 'rotate-ccw'} color={c.navy} size={24}
+                style={!running && remaining ? { marginLeft: 4 } : undefined} />
+            </Pressable>
+          </View>
         </View>
-        <View style={s.clock}>
-          <Animated.View style={[s.halo, { opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0, .32] }),
-            transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.45] }) }] }]} />
-          <Feather name={remaining ? 'clock' : 'check'} color={c.navy} size={22} />
+        <View style={s.track} accessible accessibilityRole="progressbar" accessibilityLabel="Focus session"
+          accessibilityValue={{ text: clockText(remaining) + ' remaining' }}>
+          <View style={{ backgroundColor: c.white, borderRadius: 2, height: 4, width: `${100 * (1 - remaining / focus.duration)}%` }} />
         </View>
-      </Pressable>
+      </View>
+      <View style={[s.actions, stacked && { flexDirection: 'column' }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={'Voice note to ' + recipient} onPress={voice}
+          style={({ pressed }) => [s.action, stacked && s.stacked, pressed && s.pressedGlass]}>
+          <Feather name="mic" size={20} color={c.white} />
+          <Text style={s.actionLabel}>Voice note</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: panel === 'prompts' }}
+          onPress={() => setPanel(panel === 'prompts' ? undefined : 'prompts')}
+          style={({ pressed }) => [s.action, stacked && s.stacked, (pressed || panel === 'prompts') && s.pressedGlass]}>
+          <Feather name="edit-3" size={20} color={c.white} />
+          <Text style={s.actionLabel}>Quick drafts</Text>
+        </Pressable>
+      </View>
     </ImageBackground>
+    {saved.state === 'failed' && <View style={[ui.card, s.below]}>
+      <Text accessibilityRole="alert" style={ui.error}>Couldn’t confirm that this session was saved.</Text>
+      <Link label="Save again" onPress={saved.retry} />
+    </View>}
     {panel === 'timer' && <Animated.View style={card}>
       {!started && <Chips label="Session length" options={[5, 15, 25].map(n => ({ label: n + ' min', value: String(n) }))}
         value={String(minutes)} onChange={v => update(freshFocus(Number(v)))} />}
-      <View style={ui.track} accessible accessibilityRole="progressbar" accessibilityLabel="Focus session"
-        accessibilityValue={{ text: clockText(remaining) + ' remaining' }}>
-        <View style={{ backgroundColor: c.accent, height: 8, width: `${100 * (1 - remaining / focus.duration)}%` }} />
-      </View>
       <Text style={ui.caption}>Switch tabs anytime. Closing the app or signing out ends the timer. No alarms. A finished session is saved in your account.</Text>
       {saved.state === 'saved' && !running && <Text accessibilityLiveRegion="polite" style={ui.label}>Saved to your progress.</Text>}
-      {saved.state === 'failed' && <View style={ui.between}>
-        <Text accessibilityRole="alert" style={ui.error}>Couldn’t confirm that this session was saved.</Text>
-        <Link label="Save again" onPress={saved.retry} />
-      </View>}
       <View style={ui.between}>
-        <Link label={running ? 'Pause' : !remaining ? 'Start again' : started ? 'Resume' : 'Start ' + minutes + ' min'}
-          onPress={() => { const time = Date.now(); setNow(time); update(toggleFocus(focus, time)) }} />
         {started && <Link label="Reset" onPress={() => update(freshFocus(minutes))} />}
         <Link label="Hide" onPress={() => setPanel(undefined)} />
       </View>
     </Animated.View>}
-    <View style={[s.actions, stacked && { flexDirection: 'column' }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={'Voice note to ' + recipient} onPress={voice}
-        style={({ pressed }) => [s.action, stacked && s.stacked, { backgroundColor: '#D9F4EF' }, pressed && s.pressed]}>
-        <Feather name="mic" size={19} color="#166356" />
-        <View style={{ flex: 1 }}><Text style={ui.label}>Voice note</Text><Text style={ui.caption}>{recipient} · 30 sec</Text></View>
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: panel === 'prompts' }}
-        onPress={() => setPanel(panel === 'prompts' ? undefined : 'prompts')}
-        style={({ pressed }) => [s.action, stacked && s.stacked, pressed && s.pressed]}>
-        <Feather name="edit-3" size={19} color={c.accent} />
-        <View style={{ flex: 1 }}><Text style={ui.label}>Quick drafts</Text><Text style={ui.caption}>Chat or journal</Text></View>
-      </Pressable>
-    </View>
     {panel === 'prompts' && <Animated.View style={card}>
       <Chips label="Draft language" options={languages} value={language} onChange={setLanguage} />
       <Text style={ui.caption}>Edit before sending or saving. Nothing is sent automatically.</Text>
       {prompts.map(item => <Pressable key={item.label} accessibilityRole="button"
         onPress={() => usePrompt(item.key, item[language])} style={({ pressed }) => [s.option, pressed && s.pressed]}>
-        <View style={{ flex: 1, gap: 3 }}>
+        <View style={{ flex: 1, gap: 4 }}>
           <Text style={ui.label}>{item.label}</Text><Text style={ui.caption}>{destinations[item.key]}</Text>
         </View>
         <Feather name="arrow-up-right" color={c.accent} size={18} />
@@ -143,15 +160,25 @@ export function HomeTools({ focus, update, motion, saved, drafts, edit, open, vo
 }
 
 const s = StyleSheet.create({
-  hero: { backgroundColor: c.navy, borderRadius: 22, overflow: 'hidden' },
-  banner: { ...ui.row, minHeight: 100, padding: 18, backgroundColor: 'rgba(9,18,56,.24)' },
-  title: { fontSize: 21, fontWeight: '700', letterSpacing: -.5, color: c.white },
-  subtitle: { fontSize: 15, color: c.white, fontVariant: ['tabular-nums'] },
-  clock: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#B4FFF3', alignItems: 'center', justifyContent: 'center' },
-  halo: { ...StyleSheet.absoluteFill, borderRadius: 22, backgroundColor: '#B4FFF3' },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  action: { ...ui.row, flexBasis: 132, flexGrow: 1, borderRadius: 16, backgroundColor: c.accentSoft, padding: 12, gap: 8 },
-  stacked: { flexBasis: 'auto', flexGrow: 0 },
-  option: { ...ui.row, minHeight: 56, borderTopWidth: 1, borderColor: c.border, paddingTop: 10 },
+  // Continues the dark app header, so it runs edge to edge.
+  hero: { backgroundColor: c.navy, paddingHorizontal: 16, paddingTop: 24, paddingBottom: 24, gap: 40,
+    borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' },
+  below: { marginHorizontal: 16 },
+  caption: { fontSize: type.caption, color: c.white },
+  greeting: { fontSize: type.heading, fontWeight: '700', letterSpacing: -.5, color: c.white },
+  glass: { padding: 16, gap: 16, borderRadius: 24, borderWidth: 1, borderColor: c.glassEdge, backgroundColor: "rgba(9,17,41,.57)" },
+  timer: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  time: { fontSize: type.display, fontWeight: '700', color: c.white, letterSpacing: -1.5, fontVariant: ['tabular-nums'] },
+  play: { width: 64, height: 64, borderRadius: 32, backgroundColor: c.white, alignItems: 'center', justifyContent: 'center' },
+  halo: { ...StyleSheet.absoluteFill, borderRadius: 32, backgroundColor: c.white },
+  track: { height: 4, borderRadius: 2, backgroundColor: c.glassEdge, overflow: 'hidden' },
+  actions: { flexDirection: 'row', gap: 8 },
+  action: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flex: 1, minHeight: 56, gap: 8, paddingHorizontal: 8,
+    borderRadius: 16, backgroundColor: c.glass, borderWidth: 1, borderColor: c.glassEdge },
+  actionLabel: { flexShrink: 1, fontSize: type.body, fontWeight: '600', color: c.white },
+  pressedGlass: { backgroundColor: c.glassPressed },
+  stacked: { flex: 0 },
+  option: { ...ui.row, minHeight: 56, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, paddingTop: 8 },
   pressed: { opacity: .65 },
 })

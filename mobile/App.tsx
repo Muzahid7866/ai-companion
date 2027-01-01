@@ -1,6 +1,6 @@
 ﻿import React, { useState } from 'react'
 import { AccessibilityInfo, Animated, ActivityIndicator, View, Text, StyleSheet, Pressable, StatusBar, useWindowDimensions } from 'react-native'
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Keyboard, Image } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { useBack } from './src/hooks/useBack'
@@ -11,7 +11,7 @@ import { useConsent } from './src/hooks/useConsent'
 import { emptyDrafts, updateDraft } from './src/services/drafts'
 import type { Persona } from './src/types/contract'
 import { Workspace, type Tab } from './src/screens/Workspace'
-import { colors } from './src/theme/tokens'
+import { colors, type } from './src/theme/tokens'
 import { Action } from './src/components/Action'
 import { Profile } from './src/screens/Account'
 import { Welcome } from './src/screens/Welcome'
@@ -20,12 +20,14 @@ import { useAppLock, type AppLock } from './src/hooks/useAppLock'
 import * as Notifications from 'expo-notifications'
 import { useSession, type Account } from './src/hooks/useSession'
 
-type NavTab = Exclude<Tab, 'Mood' | 'Progress'>
+type NavTab = Exclude<Tab, 'Mood' | 'Progress' | 'Tools'>
 const icons = { Home: 'home', Chat: 'message-circle', Goals: 'target', Memory: 'bookmark', Profile: 'user' } as const
 const tabs: NavTab[] = ['Home', 'Chat', 'Goals', 'Memory', 'Profile']
 
-function SignedIn({ account, typing, lock }: { account: Account; typing: boolean; lock: AppLock }) {
-  const [tab, setTab] = useState<Tab>('Home')
+function SignedIn({ account, typing, lock, tab, setTab }: {
+  account: Account; typing: boolean; lock: AppLock; tab: Tab; setTab: (tab: Tab) => void
+}) {
+  const { bottom } = useSafeAreaInsets()
   const opacity = React.useRef(new Animated.Value(1)).current
   const [motion, setMotion] = useState(false)
   const [focus, update] = useState(() => freshFocus(15))
@@ -62,8 +64,9 @@ function SignedIn({ account, typing, lock }: { account: Account; typing: boolean
     setTab('Mood')
   }, [opened])
   // These open from Home, so Home stays selected.
-  const shown = tab === 'Mood' || tab === 'Progress' ? 'Home' : tab
+  const shown = tab === 'Mood' || tab === 'Progress' || tab === 'Tools' ? 'Home' : tab
   const [persona, choose] = useState<Persona>('companion')
+  const journal = useState<Record<string,string[]>>({})
   const [drafts, edit] = React.useReducer(updateDraft, emptyDrafts)
   const previews = usePreviews()
   const agree = useConsent(account.email, account.fixture)
@@ -71,18 +74,19 @@ function SignedIn({ account, typing, lock }: { account: Account; typing: boolean
     if (!account.busy) { account.resetError(); setTab('Home') }
   })
   return <>
-    <Animated.View style={[s.content, { opacity }]}>
+    <Animated.View style={[s.content, { opacity, backgroundColor: colors.background }]}>
       {tab === 'Profile' ? <Profile account={account} previews={previews} lock={lock} /> :
-        <Workspace focus={focus} update={update} motion={motion} saved={saved} tab={tab} navigate={setTab} persona={persona} choose={choose} api={account.api!}
+        <Workspace journal={journal} focus={focus} update={update} motion={motion} saved={saved} tab={tab} navigate={setTab} persona={persona} choose={choose} api={account.api!}
           drafts={drafts} edit={edit} typing={typing} fixture={account.fixture} showPreviews={previews.enabled} agree={agree} />}
     </Animated.View>
     {!typing && <View style={s.nav}>{tabs.map(t => <Pressable accessibilityRole="tab" accessibilityLabel={t}
       accessibilityState={{ selected: t === shown, disabled: account.busy }}
       disabled={account.busy} key={t} onPress={() => { account.resetError(); setTab(t) }}
-      style={[s.tab, t === shown && s.active]}>
+      style={s.tab}>
       <Feather name={icons[t]} size={19} color={t === shown ? colors.accent : colors.muted} />
       <Text numberOfLines={1} adjustsFontSizeToFit style={[s.navText, t === shown && s.activeText]}>{t}</Text>
     </Pressable>)}</View>}
+    <View style={{ height: bottom, backgroundColor: typing ? colors.background : colors.surface }} />
   </>
 }
 
@@ -100,13 +104,19 @@ export default function App() {
   const { width } = useWindowDimensions()
   // The signed-out screen draws its own navy header up to the status bar.
   const signedOut = account.configured && !account.blocked && !account.expiresAt
-  return <SafeAreaProvider><SafeAreaView edges={signedOut ? ['top', 'left', 'right'] : undefined}
-    style={[s.safe, signedOut && { backgroundColor: colors.navy }]}><StatusBar barStyle={signedOut ? 'light-content' : 'dark-content'} />
+  // Home starts with a dark section that includes the app header and the status bar.
+  const inside = account.configured && !account.blocked && !!account.expiresAt && lock.ready && !lock.locked
+  const [tab, setTab] = useState<Tab>('Home')
+  React.useEffect(() => { if (!account.expiresAt) setTab('Home') }, [account.expiresAt])
+  const home = inside && tab === 'Home'
+  const dark = signedOut || home
+  return <SafeAreaProvider><SafeAreaView edges={signedOut || inside ? ['top', 'left', 'right'] : undefined}
+    style={[s.safe, dark && { backgroundColor: colors.navy }]}><StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
     <View style={[s.container, { paddingBottom: keyboard }, width > 560 && { maxWidth: 480, alignSelf: 'center', width: '100%' }]}>
       {!signedOut && <View style={[s.header, typing && { display: 'none' }]}>
         <Image source={require('./assets/companion-v2.png')} style={s.mark} />
-        <Text numberOfLines={1} adjustsFontSizeToFit style={s.brand}>Companion</Text>
-        <Text style={s.stage}>{account.fixture ? 'Local demo' : 'Pilot'}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[s.brand, home && { color: colors.white }]}>Companion</Text>
+        <Text style={[s.stage, home && { color: colors.onDark, borderColor: colors.glassEdge }]}>{account.fixture ? 'Local demo' : 'Pilot'}</Text>
       </View>}
       {!account.configured ? <Text style={s.notice}>Set EXPO_PUBLIC_API_BASE_URL to a local or HTTPS origin without /v1.</Text>
         : account.blocked ? <View style={{ padding: 24, gap: 16 }}>
@@ -114,7 +124,7 @@ export default function App() {
           <Action label="Clear local session" loading={account.busy} onPress={account.resetStorage} />
         </View>
         : account.expiresAt ? (lock.ready ? <>
-          <View style={[s.content, lock.locked && { display: 'none' }]}><SignedIn account={account} typing={typing} lock={lock} /></View>
+          <View style={[s.content, lock.locked && { display: 'none' }]}><SignedIn account={account} typing={typing} lock={lock} tab={tab} setTab={setTab} /></View>
           {lock.locked && <Lock lock={lock} account={account} />}
         </> : <ActivityIndicator style={s.content} color={colors.accent} />)
         : !account.ready ? <ActivityIndicator style={s.content} color={colors.white} />
@@ -126,16 +136,15 @@ const s = StyleSheet.create({
   notice: { padding: 10, textAlign: 'center', color: colors.accent, backgroundColor: colors.accentSoft, fontWeight: '600' },
   safe: { flex: 1, backgroundColor: colors.background },
   container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12, gap: 10 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, gap: 12 },
   mark: { height: 36, width: 36, borderRadius: 11 },
-  brand: { flex: 1, fontSize: 21, fontWeight: '700', color: colors.ink, letterSpacing: -.75 },
-  stage: { fontSize: 12, fontWeight: '600', color: colors.muted, paddingHorizontal: 10,
-    paddingVertical: 5, borderRadius: 20, borderWidth: 1, borderColor: colors.border },
+  brand: { flex: 1, fontSize: type.heading, fontWeight: '700', color: colors.ink, letterSpacing: -.75 },
+  stage: { fontSize: type.caption, fontWeight: '600', color: colors.muted, paddingHorizontal: 12,
+    paddingVertical: 4, borderRadius: 20, borderWidth: 1, borderColor: colors.border },
   content: { flex: 1 },
-  nav: { flexDirection: 'row', backgroundColor: colors.surface, padding: 6, gap: 4,
+  nav: { flexDirection: 'row', backgroundColor: colors.surface, padding: 8, gap: 4,
     borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
   tab: { flexGrow: 1, flexShrink: 1, minWidth: 46, minHeight: 52, gap: 4, justifyContent: 'center', alignItems: 'center', borderRadius: 16 },
-  active: { backgroundColor: colors.accentSoft },
-  navText: { fontSize: 12, color: colors.muted },
+  navText: { fontSize: type.caption, color: colors.muted },
   activeText: { color: colors.accent, fontWeight: '700' },
 })

@@ -1,4 +1,5 @@
-﻿import React, { useState } from 'react'
+import { SectionCover } from '../components/SectionCover'
+import React, { useState } from 'react'
 import Feather from '@expo/vector-icons/Feather'
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
 import type { PreviewSetting } from '../hooks/usePreviews'
@@ -9,7 +10,7 @@ import { Chips, Link, RowIcon, ui } from '../components/ui'
 import { Action } from '../components/Action'
 import type { Account } from '../hooks/useSession'
 import { passwordError } from '../services/validation'
-import { colors, space } from '../theme/tokens'
+import { colors, space, type } from '../theme/tokens'
 import { useBack } from '../hooks/useBack'
 import { CustomerProfile } from './CustomerProfile'
 import { Admin } from './Admin'
@@ -90,9 +91,9 @@ export function Profile({ account, previews, lock }: { account: Account; preview
   const back = () => setScreen(undefined)
   if (screen === 'replies') return <ReplySettings api={account.api!} back={back} />
   if (screen === 'security') return <Security api={account.api!} back={back} />
-  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.page, { justifyContent: 'flex-start', padding: 20 }]}>
+  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.page, { justifyContent: 'flex-start', padding: 16 }]}>
     {deleting ? <DeleteForm account={account} back={toggle} /> : <>
-      <Text accessibilityRole="header" style={s.heading}>Profile</Text>
+      <SectionCover title="Profile" icon="user" detail="Account, preferences and privacy" />
       <CustomerProfile account={account} openAdmin={() => setDirectory(true)} />
       <View style={[s.card, { paddingVertical: 4, gap: 0 }]}>
         {([['replies', 'message-square', 'Replies and usage'], ['security', 'key', 'Password and devices']] as const).map(([id, icon, label]) =>
@@ -113,7 +114,7 @@ export function Profile({ account, previews, lock }: { account: Account; preview
           </View>
         </View>
         <ErrorText text={account.error} />
-        <Action label="Sign out" loading={account.busy} onPress={account.signOut} />
+        <Action secondary label="Sign out" loading={account.busy} onPress={account.signOut} />
       </View>
       <View style={s.card}>
         <View style={s.identity}>
@@ -159,17 +160,17 @@ const s = StyleSheet.create({
   page: { flexGrow: 1, justifyContent: 'center', padding: space.lg, gap: 16 },
   identity: ui.row,
   heading: ui.title,
-  body: { fontSize: 16, lineHeight: 24, color: colors.muted, marginBottom: 8 },
+  body: { fontSize: type.body, lineHeight: 24, color: colors.muted, marginBottom: 8 },
   divider: { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
   card: ui.card,
-  group: { gap: 7 },
+  group: { gap: 8 },
   label: ui.label,
   field: { flexDirection: 'row', alignItems: 'center', borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   focus: { borderColor: colors.accent },
   invalid: { borderColor: colors.danger },
-  input: { flex: 1, minHeight: 54, paddingHorizontal: 14, fontSize: 16, color: colors.ink },
-  toggle: { minHeight: 48, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 14 },
-  link: { color: colors.accent, fontWeight: '600', fontSize: 15 },
-  hint: { color: colors.muted, fontSize: 14 },
+  input: { flex: 1, minHeight: 54, paddingHorizontal: 16, fontSize: type.body, color: colors.ink },
+  toggle: { minHeight: 48, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16 },
+  link: { color: colors.accent, fontWeight: '600', fontSize: type.body },
+  hint: { color: colors.muted, fontSize: type.caption },
   error: { color: colors.danger, lineHeight: 21 },
 })

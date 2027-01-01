@@ -47,7 +47,7 @@ export function ReplySettings({ api, back }: Screen) {
     {usage && <View style={ui.card}>
       <SettingLabel name="bar-chart-2" label="Used today" />
       {([['AI replies', usage.chatCalls], ['Voice seconds', usage.voiceSeconds]] as const).map(([label, { used, limit }]) =>
-        <View key={label} style={{ gap: 7 }}>
+        <View key={label} style={{ gap: 8 }}>
           <View style={ui.between}><Text style={ui.caption}>{label}</Text><Text style={ui.caption}>{used} of {limit}</Text></View>
           <View style={ui.track}><View style={{ height: 8, borderRadius: 4, backgroundColor: c.accent, width: `${limit ? Math.min(100, used / limit * 100) : 100}%` }} /></View>
         </View>)}
@@ -106,7 +106,7 @@ export function Security({ api, back }: Screen) {
       <Text style={ui.caption}>Device names aren’t stored, so sign-ins are listed by time.</Text>
       <Notice text={error} />
       {!items && (busy ? <ActivityIndicator color={c.accent} /> : <Link label="Reload" onPress={load} />)}
-      {items?.map(item => <View key={item.id} style={[ui.between, { minHeight: 56, borderTopWidth: 1, borderColor: c.border, paddingTop: 10 }]}>
+      {items?.map(item => <View key={item.id} style={[ui.between, { minHeight: 56, borderTopWidth: 1, borderColor: c.border, paddingTop: 8 }]}>
         <Text style={ui.text}>{item.current ? 'This device' : 'Other device'}{'\n'}<Text style={ui.caption}>Since {when(item.createdAt)}</Text></Text>
         {!item.current && <Link danger label="Sign out" disabled={busy} onPress={() => run(async () => { await api.endSignIn(item.id); await refresh() })} />}
       </View>)}

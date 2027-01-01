@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { fixture } from '../../fixture/auth.mts'
 import { createApi, ApiError } from './api.ts'
 import { createSession, StorageError } from './session.ts'
-import { confirmError, emailError, passwordError } from './validation.ts'
+import { confirmError, emailError, passwordError, passwordHint } from './validation.ts'
 
 const email = 'tester@example.test'
 const password = 'fictional-12'
@@ -131,4 +131,13 @@ test('secure storage failure does not return a signed-in session', async () => {
     Response.json({ token: 'synthetic', expiresAt: new Date(Date.now()+100000).toISOString() }))
   await assert.rejects(client.authenticate('login', email, password), StorageError)
   assert.equal(await client.restore(), null)
+})
+
+test('registration hint follows the same Unicode and space rules as submission', () => {
+  assert.equal(passwordHint(''), 'Use 12–128 characters.')
+  assert.equal(passwordHint('🌱'.repeat(11)), '11 / 12 minimum · 1 more needed')
+  assert.equal(passwordHint('🌱'.repeat(12)), '12 / 128 characters')
+  for (const value of [' leading space', 'trailing space ', 'a'.repeat(129)]) {
+    assert.equal(passwordHint(value), passwordError(value))
+  }
 })

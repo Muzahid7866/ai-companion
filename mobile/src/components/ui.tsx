@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react'
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { ApiError } from '../services/api'
-import { colors as c, space } from '../theme/tokens'
+import { colors as c, space, type } from '../theme/tokens'
 
 export function explain(e: unknown) {
   if (e instanceof ApiError) {
@@ -45,7 +45,7 @@ export function Link({ label, onPress, disabled, danger }: {
 }) {
   return <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled}
     style={({ pressed }) => [ui.link, { opacity: pressed || disabled ? .45 : 1 }]}>
-    <Text style={[ui.bold, danger && ui.error]}>{label}</Text>
+    <Text style={[ui.bold, danger && { color: c.danger }]}>{label}</Text>
   </Pressable>
 }
 
@@ -106,7 +106,7 @@ export function Menu({ title, items, close }: { title: string; items: MenuItem[]
   return <Modal visible transparent animationType="fade" onRequestClose={close} statusBarTranslucent navigationBarTranslucent>
     <Pressable accessibilityLabel="Close menu" style={ui.shade} onPress={close}>
       <View style={ui.sheet} onStartShouldSetResponder={() => true}>
-        <Text numberOfLines={2} style={[ui.caption, { paddingHorizontal: 8, paddingBottom: 6 }]}>{title}</Text>
+        <Text numberOfLines={2} style={[ui.caption, { paddingHorizontal: 8, paddingBottom: 8 }]}>{title}</Text>
         <ScrollView style={{ flexGrow: 0 }}>
           {items.map(item => <Pressable key={item.label} accessibilityRole="button" accessibilityLabel={item.label}
             onPress={() => { close(); item.onPress() }} style={({ pressed }) => [ui.option, pressed && { backgroundColor: c.accentSoft }]}>
@@ -122,28 +122,28 @@ export function Menu({ title, items, close }: { title: string; items: MenuItem[]
 export const ui = StyleSheet.create({
   iconBox: { width: 36, height: 36, borderRadius: 12, backgroundColor: c.accentSoft,
     alignItems: 'center', justifyContent: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  page: { padding: space.md, gap: 16, paddingBottom: 30 },
-  title: { fontSize: 30, fontWeight: '700', color: c.ink, letterSpacing: -1 },
-  heading: { fontSize: 23, fontWeight: '700', color: c.ink, letterSpacing: -.5 },
-  label: { fontSize: 15, fontWeight: '600', color: c.ink },
-  body: { fontSize: 16, lineHeight: 23, color: c.muted },
-  caption: { fontSize: 13, color: c.muted, flexShrink: 1 },
-  text: { color: c.ink, fontSize: 16, lineHeight: 23 },
-  card: { backgroundColor: c.surface, padding: 17, gap: 12, borderRadius: 20, borderColor: c.border, borderWidth: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  page: { padding: space.sm, gap: 16, paddingBottom: 32 },
+  title: { fontSize: type.heading, fontWeight: '700', color: c.ink, letterSpacing: -1 },
+  heading: { fontSize: type.heading, fontWeight: '700', color: c.ink, letterSpacing: -.5 },
+  label: { fontSize: type.body, fontWeight: '600', color: c.ink },
+  body: { fontSize: type.body, lineHeight: 23, color: c.muted },
+  caption: { fontSize: type.caption, color: c.muted, flexShrink: 1 },
+  text: { color: c.ink, fontSize: type.body, lineHeight: 23 },
+  card: { backgroundColor: c.surface, padding: 16, gap: 12, borderRadius: 24 },
   input: { color: c.ink, backgroundColor: c.surface, minHeight: 50, borderWidth: 1, borderColor: c.border,
-    padding: 12, borderRadius: 14, fontSize: 16 },
-  link: { alignItems: 'center', justifyContent: 'center', minHeight: 46, paddingHorizontal: 5 },
-  bold: { color: c.accent, fontWeight: '700', fontSize: 15 },
-  error: { color: c.danger, fontSize: 14 },
+    padding: 12, borderRadius: 14, fontSize: type.body },
+  link: { alignItems: 'center', justifyContent: 'center', minHeight: 46, paddingHorizontal: 4 },
+  bold: { color: c.accent, fontWeight: '700', fontSize: type.body },
+  error: { color: c.danger, fontSize: type.caption },
   back: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 44, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: c.border,
+  chip: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, borderWidth: 1, borderColor: c.border,
     backgroundColor: c.surface, justifyContent: 'center' },
-  chipText: { fontSize: 14, fontWeight: '600', color: c.accent },
+  chipText: { fontSize: type.caption, fontWeight: '600', color: c.accent },
   shade: { flex: 1, backgroundColor: 'rgba(13,19,41,.45)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, paddingBottom: 40, maxHeight: '80%' },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52, paddingHorizontal: 8, borderRadius: 12 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 52, paddingHorizontal: 8, borderRadius: 12 },
   track: { height: 8, borderRadius: 4, backgroundColor: c.accentSoft, overflow: 'hidden' },
 })

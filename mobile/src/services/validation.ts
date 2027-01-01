@@ -17,3 +17,10 @@ export function passwordError(password: string) {
 export function confirmError(password: string, confirm: string) {
   return password === confirm ? '' : 'Passwords don’t match.'
 }
+
+export function passwordHint(password: string) {
+  const count = Array.from(password).length
+  if (!count) return 'Use 12–128 characters.'
+  if (count < 12) return count + ' / 12 minimum · ' + (12 - count) + ' more needed'
+  return passwordError(password) || count + ' / 128 characters'
+}

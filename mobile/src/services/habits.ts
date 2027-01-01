@@ -50,3 +50,10 @@ export function headline({ current, previous }: Review) {
   if (current.habitsDone || current.focusMinutes || current.checkIns) return 'You kept showing up. That counts.'
   return 'A fresh start. One small step is enough.'
 }
+
+// Both API series run from six days ago through the requested local day.
+export function weekActivity(habits: Pick<Habit, 'week'>[], focus: number[]) {
+  return focus.map((minutes, i) => ({
+    minutes, completed: habits.filter(habit => habit.week[i]).length,
+  }))
+}

@@ -1,6 +1,7 @@
-﻿import React, { useEffect, useRef, useState } from 'react'
+import { SectionCover } from '../components/SectionCover'
+import React, { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, Image, Keyboard, RefreshControl, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native'
-import { colors as c } from '../theme/tokens'
+import { colors as c, type } from '../theme/tokens'
 import { Chips, confirm, explain, Header, Link, Menu, Notice, ui, useTask } from '../components/ui'
 import { GoalProgress, Goals } from './Goals'
 import { Mood, MoodCard } from './Mood'
@@ -10,7 +11,8 @@ import { Action } from '../components/Action'
 import { ApiError, type createApi } from '../services/api'
 import { categories, type Category, type Feedback, type Goal, type Persona, type Message, type Note, type Turn } from '../types/contract'
 import { HomeTools } from '../components/HomeTools'
-import type { Focus } from '../services/focus'
+import { ToolBar, Tools, type Tool, type JournalState } from './Tools'
+import { freshFocus, toggleFocus, timeLeft, type Focus } from '../services/focus'
 import { Voice } from '../components/Voice'
 import { useBack } from '../hooks/useBack'
 import type { Agree } from '../hooks/useConsent'
@@ -18,8 +20,9 @@ import type { Drafts, Change } from '../services/drafts'
 import { dayLabel, findNotes, noteOrders, preview, type NoteOrder } from '../services/history'
 import Feather from '@expo/vector-icons/Feather'
 
-export type Tab = 'Home' | 'Chat' | 'Goals' | 'Memory' | 'Profile' | 'Mood' | 'Progress'
+export type Tab = 'Home' | 'Chat' | 'Goals' | 'Memory' | 'Profile' | 'Mood' | 'Progress' | 'Tools'
 type Props = {
+  journal: JournalState
   focus: Focus
   update: (focus: Focus) => void
   motion: boolean
@@ -109,9 +112,9 @@ function NoteList({ api, select, attach, drafts, edit }: Pick<Props, 'api' | 'dr
         setRefreshing(true)
         void load().finally(() => setRefreshing(false))
       }} />}>
-    <Text style={s.title}>{select ? 'Share one note' : 'Saved notes'}</Text>
-    <Text style={s.body}>{select ? 'This note goes with your next message only. Its text may appear in chat history.'
-      : 'Only notes you attach are shared with a chat.'}</Text>
+    <SectionCover title={select ? 'Share one note' : 'Saved notes'} icon="bookmark"
+      detail={select ? 'Only your next message will use this note. Its text may appear in chat history.'
+        : 'Only notes you attach are shared with a chat.'} />
     {!select && <View style={s.card}>
       <TextInput accessibilityLabel="New note" multiline style={s.input} editable={!busy}
         placeholder="Keys in the top drawer" placeholderTextColor={c.muted} value={draft}
@@ -191,6 +194,8 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
   const draft = drafts[persona]
   const setDraft = (text: string) => edit({ key: persona, text })
   const [note, setNote] = useState(start.note)
+  // The API does not return attachment metadata with past messages.
+  const [receipt, setReceipt] = useState<{ messageId: string; preview: string }>()
   const [goal, setGoal] = useState(start.goal)
   const [older, setOlder] = useState(false)
   const [menu, setMenu] = useState<Message>()
@@ -260,6 +265,7 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
     await api.deleteMessage(persona, item.id)
     const keep = (items: Message[]) => items.filter(other => other.id !== item.id)
     setHistory(keep)
+    setReceipt(current => current?.messageId === item.id ? undefined : current)
     setFound(items => items && keep(items))
   }))
   async function refresh() {
@@ -277,6 +283,7 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
   useEffect(() => { void load() }, [api, persona])
   function append(turn: Turn) {
     setHistory(items => [...items, turn.user, turn.assistant])
+    if (note) setReceipt({ messageId: turn.user.id, preview: Array.from(note.text).slice(0, 64).join('') })
     setSuggestion(turn.suggestion ? { text: turn.suggestion } : undefined)
     setNote(undefined)
     setGoal(undefined)
@@ -330,7 +337,7 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
       </Pressable>
       <Link label="Clear chat" danger disabled={busy || !history.length}
         onPress={() => confirm('Clear ' + names[persona] + ' chat?', 'Saved notes and the other chat will stay.',
-          () => run(async () => { await api.clearChat(persona); setHistory([]); setSuggestion(undefined); setOlder(false) }))} />
+          () => run(async () => { await api.clearChat(persona); setHistory([]); setReceipt(undefined); setSuggestion(undefined); setOlder(false) }))} />
     </View>}
     {note && <Pressable accessibilityRole="button" accessibilityLabel="Review attached note"
       onPress={() => Alert.alert('Next message to ' + names[persona], note.text, [
@@ -383,6 +390,10 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
           <View style={[s.between, { flexWrap: 'nowrap' }]}>
             <Text style={[s.caption, { fontSize: 12 }]}>{mine ? 'You' : names[persona]} · {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
           </View>
+          {mine && receipt?.messageId === item.id && <View style={s.receipt}>
+            <Feather name="bookmark" size={14} color={c.accent} />
+            <Text numberOfLines={1} style={s.caption}>Note used · {receipt.preview}</Text>
+          </View>}
           <Text selectable style={s.text}>{item.text}</Text>
           <View style={s.tools}>
               <Pressable accessibilityRole="button" accessibilityLabel={item.starred ? 'Remove star' : 'Star message'}
@@ -445,7 +456,7 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
     {error && !busy ? <Link label="Reload chat" onPress={load} /> : null}
     {!searching && <>
     <Text style={s.small}>{fixture ? 'Demo · Sample replies only' : 'Sending shares text, recent chat and any selected note or goal with the provider.'}</Text>
-    {length > 1800 && <Text style={length > 2000 ? s.error : s.caption}>{length} / 2000</Text>}
+    {length > 0 && !outgoing && <Text style={length > 2000 ? s.error : s.caption}>{length} / 2000</Text>}
     <View style={s.composer}>
       <TextInput style={s.message} placeholder={'Message ' + names[persona]} accessibilityLabel="Message"
         placeholderTextColor={c.muted} value={outgoing ? '' : draft} editable={!busy} multiline onChangeText={setDraft} />
@@ -477,8 +488,8 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
   </View>
 }
 
-function Home({ api, drafts, edit, focus, update, motion, saved, persona, choose, navigate, startVoice, showPreviews, openGoal }: Props &
-  { startVoice: () => void; openGoal: (goal: Goal) => void }) {
+function Home({ api, drafts, edit, focus, update, motion, saved, persona, choose, navigate, startVoice, showPreviews, openGoal, openTools }: Props &
+  { openTools: (tool?: Tool) => void; startVoice: () => void; openGoal: (goal: Goal) => void }) {
   const [goals, setGoals] = useState<Goal[]>()
   const [recent, setRecent] = useState<Partial<Record<Persona, Message>>>({})
   const [notes, setNotes] = useState<Note[]>()
@@ -504,18 +515,17 @@ function Home({ api, drafts, edit, focus, update, motion, saved, persona, choose
   const now = new Date()
   const greeting = now.getHours() < 12 ? 'Good morning' : now.getHours() < 17 ? 'Good afternoon' : 'Good evening'
   const latest = [...personas].sort((a,b) => (recent[b]?.createdAt ?? '').localeCompare(recent[a]?.createdAt ?? ''))
-  return <ScrollView contentContainerStyle={s.home}
+  return <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={s.home}
     refreshControl={<RefreshControl refreshing={refreshing} colors={[c.accent]}
       onRefresh={() => { setRefreshing(true); refresh(r => r + 1) }} />}>
-    <View style={{ gap: 4 }}>
-      <Text style={s.dateLabel}>{now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
-      <Text style={s.title}>{greeting}</Text>
-    </View>
-    <HomeTools focus={focus} update={update} motion={motion} saved={saved} voice={startVoice} recipient={names[persona]}
+    <HomeTools greeting={greeting} date={now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+      focus={focus} update={update} motion={motion} saved={saved} voice={startVoice} recipient={names[persona]}
       drafts={drafts} edit={edit} open={key => {
         if (key === 'memory') navigate('Memory')
         else { choose(key); navigate('Chat') }
       }} />
+    <View style={s.lists}>
+    <ToolBar open={openTools} />
     {failed && <Notice text="Couldn’t refresh everything. Pull down to try again." />}
     <View style={s.section}>
       <Text style={s.sectionTitle}>Conversations</Text>
@@ -526,11 +536,11 @@ function Home({ api, drafts, edit, focus, update, motion, saved, persona, choose
             onPress={() => { choose(p); navigate('Chat') }}
             style={({ pressed }) => [s.entry, i > 0 && s.divider, pressed && { backgroundColor: c.accentSoft }]}>
             {p === 'companion' ? <Image source={require('../../assets/companion-v2.png')} style={s.avatar} /> :
-              <View style={[s.avatar, { backgroundColor: '#D9F4EF' }]}><Feather name="briefcase" size={21} color="#166356" /></View>}
+              <View style={[s.avatar, { backgroundColor: c.accentSoft }]}><Feather name="briefcase" size={20} color={c.accent} /></View>}
             <View style={s.details}>
               <View style={s.between}>
                 <Text style={s.entryTitle}>{names[p]}</Text>
-                {message && <Text style={s.small}>{new Date(message.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}</Text>}
+                {message && <Text style={s.dateLabel}>{new Date(message.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}</Text>}
               </View>
               <Text numberOfLines={1} style={s.preview}>{preview(showPreviews, drafts[p], message?.text,
                 p === 'coach' ? 'Plan your next career move' : 'Talk about your day')}</Text>
@@ -542,7 +552,7 @@ function Home({ api, drafts, edit, focus, update, motion, saved, persona, choose
     </View>
     <HabitCard api={api} revision={revision} motion={motion} showTitles={showPreviews} open={() => navigate('Progress')} />
     <MoodCard api={api} revision={revision} open={() => navigate('Mood')} />
-    {goals && <View style={s.section}>
+    {goals && <View>
       <View style={s.between}>
         <Text style={s.sectionTitle}>Goals</Text>
         <Link label={goals.length ? 'See all (' + goals.length + ')' : 'Add a goal'} onPress={() => navigate('Goals')} />
@@ -557,13 +567,14 @@ function Home({ api, drafts, edit, focus, update, motion, saved, persona, choose
       <Text style={s.sectionTitle}>Memory</Text>
       <Pressable accessibilityRole="button" onPress={() => navigate('Memory')}
         style={({ pressed }) => [s.panel, s.entry, pressed && { opacity: .7 }]}>
-        <View style={[s.avatar, { backgroundColor: '#FFF1D9' }]}><Feather name="bookmark" size={21} color="#915C16" /></View>
+        <View style={[s.avatar, { backgroundColor: c.accentSoft }]}><Feather name="bookmark" size={20} color={c.accent} /></View>
         <View style={s.details}>
           <Text style={s.entryTitle}>{showPreviews && drafts.memory ? 'Continue note' : notes?.length ? notes.length + (notes.length === 1 ? ' saved note' : ' saved notes') : 'Saved notes'}</Text>
           <Text numberOfLines={1} style={s.preview}>{preview(showPreviews, drafts.memory, notes?.[0]?.text, 'Keep details for later')}</Text>
         </View>
         <Feather name="chevron-right" size={17} color={c.muted} />
       </Pressable>
+    </View>
     </View>
   </ScrollView>
 }
@@ -572,9 +583,37 @@ export function Workspace(props: Props) {
   const [start, setStart] = useState<ChatStart>({})
   // The keyed conversation takes ownership at mount. Never carry a note to another chat.
   useEffect(() => { if (props.tab === 'Chat') setStart({}) }, [props.tab])
+  const [tool, setTool] = useState<Tool>()
   const [goalId, setGoalId] = useState<string>()
   useEffect(() => { if (props.tab === 'Goals') setGoalId(undefined) }, [props.tab])
   const { tab, choose, navigate, persona } = props
+  if (tab === 'Tools') return <Tools journal={props.journal} api={props.api} initial={tool} back={() => navigate('Home')}
+    goal={id => { setGoalId(id); navigate('Goals') }}
+    draft={(key,text) => {
+      const open = () => {
+        if (key === 'memory') navigate('Memory')
+        else { choose(key); navigate('Chat') }
+      }
+      const apply = () => { props.edit({ key,text }); open() }
+      if (!props.drafts[key] || props.drafts[key] === text) return apply()
+      Alert.alert('Replace your draft?', 'You have unsaved text here.', [
+        { text:'Cancel',style:'cancel' }, { text:'Keep draft',onPress:open },
+        { text:'Replace',style:'destructive',onPress:apply },
+      ])
+    }}
+    start={minutes => {
+      const startTimer = () => { props.update(toggleFocus(freshFocus(minutes),Date.now())); navigate('Home') }
+      const left = timeLeft(props.focus,Date.now())
+      if (props.saved.state === 'failed' || props.saved.state === 'saving') {
+        Alert.alert('Check your last session', 'Return to Home to check whether it was saved first.')
+        return
+      }
+      if (left && (props.focus.deadline !== null || left < props.focus.duration)) {
+        Alert.alert('Restart focus timer?', 'Your current session will be lost.', [
+          { text:'Cancel',style:'cancel' }, { text:'Restart',style:'destructive',onPress:startTimer },
+        ])
+      } else startTimer()
+    }} />
   if (tab === 'Mood') return <Mood api={props.api} back={() => navigate('Home')} />
   if (tab === 'Progress') return <Progress api={props.api} motion={props.motion} back={() => navigate('Home')} />
   if (tab === 'Goals') return <Goals api={props.api} openId={goalId}
@@ -585,45 +624,46 @@ export function Workspace(props: Props) {
     {!props.typing && <View style={s.tabs}>{personas.map(p => <Pressable key={p} accessibilityRole="tab"
       accessibilityState={{ selected: p === persona }} onPress={() => choose(p)}
       style={[s.tab, p === persona && s.selected]}>
-      <Text style={[s.bold, p === persona && s.light]}>{names[p]}</Text>
+      <Text style={[s.bold, { color: p === persona ? c.ink : c.muted }]}>{names[p]}</Text>
     </Pressable>)}</View>}
     <Conversation key={persona} {...props} start={start} />
   </>
-  return <Home {...props} openGoal={goal => { setGoalId(goal.id); navigate('Goals') }} startVoice={() => { setStart({ voice: true }); navigate('Chat') }} />
+  return <Home {...props} openTools={item => {setTool(item); navigate('Tools')}} openGoal={goal => { setGoalId(goal.id); navigate('Goals') }} startVoice={() => { setStart({ voice: true }); navigate('Chat') }} />
 }
 
 const s = { ...ui, ...StyleSheet.create({
+  receipt: { ...ui.row, gap: 8, padding: 8, borderRadius: 12, backgroundColor: c.surface },
   tools: { flexDirection: 'row', alignSelf: 'flex-end', marginRight: -8 },
   messageAction: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  latest: { alignSelf: 'center', flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: c.accentSoft,
-    borderRadius: 22, paddingHorizontal: 14, minHeight: 44 },
-  search: { backgroundColor: '#E9ECF4', paddingHorizontal: 14, borderRadius: 14 },
-  composer: { padding: 5, paddingLeft: 15, backgroundColor: c.surface, flexDirection: 'row',
+  latest: { alignSelf: 'center', flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: c.accentSoft,
+    borderRadius: 22, paddingHorizontal: 16, minHeight: 44 },
+  search: { backgroundColor: '#E6E8F1', paddingHorizontal: 16, borderRadius: 14 },
+  composer: { padding: 4, paddingLeft: 15, backgroundColor: c.surface, flexDirection: 'row',
     borderRadius: 26, borderWidth: 1, borderColor: c.border, alignItems: 'center' },
-  message: { flex: 1, fontSize: 15, minHeight: 46, maxHeight: 100, color: c.ink, paddingVertical: 10 },
+  message: { flex: 1, fontSize: type.body, minHeight: 46, maxHeight: 100, color: c.ink, paddingVertical: 8 },
   control: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
-  dateLabel: { fontSize: 13, color: c.muted },
-  home: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 24, gap: 14 },
-  section: { gap: 6 },
-  sectionTitle: { fontSize: 18, letterSpacing: -.4, fontWeight: '700', color: c.ink },
-  panel: { borderRadius: 20, overflow: 'hidden', backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
-  entry: { flexDirection: 'row', paddingVertical: 11, paddingHorizontal: 13, gap: 10, alignItems: 'center' },
+  dateLabel: { fontSize: type.caption, color: c.muted },
+  home: { paddingBottom: 32, gap: 24 },
+  lists: { paddingHorizontal: 16, gap: 24 },
+  section: { gap: 8 },
+  sectionTitle: { fontSize: type.body, letterSpacing: -.25, fontWeight: '700', color: c.ink },
+  panel: { borderRadius: 24, overflow: 'hidden', backgroundColor: c.surface },
+  entry: { flexDirection: 'row', paddingVertical: 16, paddingHorizontal: 16, gap: 12, alignItems: 'center' },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border },
   avatar: { width: 44, height: 44, borderRadius: 15, justifyContent: 'center', alignItems: 'center' },
   details: { flex: 1, gap: 4 },
-  entryTitle: { fontSize: 16, color: c.ink, fontWeight: '600', letterSpacing: -.25 },
-  preview: { fontSize: 14, color: c.muted },
-  small: { fontSize: 11, color: c.muted },
-  prompt: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 13, minHeight: 48, backgroundColor: c.accentSoft, borderRadius: 14 },
+  entryTitle: { flexShrink: 1, fontSize: type.body, color: c.ink, fontWeight: '600', letterSpacing: -.25 },
+  preview: { fontSize: type.caption, color: c.muted },
+  small: { fontSize: type.caption, color: c.muted },
+  prompt: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, minHeight: 48, backgroundColor: c.accentSoft, borderRadius: 14 },
   input: { color: c.ink, backgroundColor: c.surface, minHeight: 50, maxHeight: 100,
-    borderWidth: 1, borderColor: c.border, padding: 12, borderRadius: 14, fontSize: 16 },
-  tabs: { marginTop: 10, marginHorizontal: 16, backgroundColor: c.accentSoft, flexDirection: 'row', borderRadius: 16, padding: 4 },
+    borderWidth: 1, borderColor: c.border, padding: 12, borderRadius: 14, fontSize: type.body },
+  tabs: { marginTop: 8, marginHorizontal: 16, backgroundColor: '#E6E8F1', flexDirection: 'row', borderRadius: 16, padding: 4 },
   tab: { flex: 1, minHeight: 46, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  selected: { backgroundColor: c.accent },
-  chat: { flex: 1, paddingHorizontal: 16, gap: 6, paddingBottom: 8 },
-  thread: { gap: 8, paddingVertical: 14 },
-  bubble: { maxWidth: '92%', borderRadius: 18, gap: 3, paddingHorizontal: 12, paddingTop: 10 },
+  selected: { backgroundColor: c.surface },
+  chat: { flex: 1, paddingHorizontal: 16, gap: 8, paddingBottom: 8 },
+  thread: { gap: 8, paddingVertical: 16 },
+  bubble: { maxWidth: '92%', borderRadius: 18, gap: 4, paddingHorizontal: 12, paddingTop: 8 },
   mine: { alignSelf: 'flex-end', backgroundColor: c.accentSoft, borderBottomRightRadius: 4 },
   theirs: { alignSelf: 'flex-start', backgroundColor: c.surface, borderBottomLeftRadius: 4 },
-  light: { color: c.white },
 }) }

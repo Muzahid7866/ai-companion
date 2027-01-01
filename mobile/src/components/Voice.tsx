@@ -6,7 +6,7 @@ import { File } from 'expo-file-system'
 import { RecordingPresets, requestRecordingPermissionsAsync, useAudioPlayer,
   useAudioPlayerStatus, useAudioRecorder, setAudioModeAsync } from 'expo-audio'
 import type { Turn } from '../types/contract'
-import { colors as c } from '../theme/tokens'
+import { colors as c, type } from '../theme/tokens'
 import { Action } from './Action'
 import Feather from '@expo/vector-icons/Feather'
 
@@ -261,17 +261,17 @@ export function Voice({ send, agree, fixture, note, goal, close, recipient }: Pr
 const s = StyleSheet.create({
   transport: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   times: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -8 },
-  time: { fontSize: 12, color: c.muted, fontVariant: ['tabular-nums'] },
-  skip: { width: 46, minHeight: 48, justifyContent: 'center', alignItems: 'center', gap: 3 },
-  recipient: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  recorder: { alignItems: 'center', gap: 14, paddingVertical: 20 },
+  time: { fontSize: type.caption, color: c.muted, fontVariant: ['tabular-nums'] },
+  skip: { width: 46, minHeight: 48, justifyContent: 'center', alignItems: 'center', gap: 4 },
+  recipient: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  recorder: { alignItems: 'center', gap: 16, paddingVertical: 16 },
   symbol: { width: 84, height: 84, borderRadius: 42, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' },
-  timer: { color: c.ink, fontVariant: ['tabular-nums'], fontSize: 36, fontWeight: '600' },
+  timer: { color: c.ink, fontVariant: ['tabular-nums'], fontSize: type.display, fontWeight: '600' },
   track: { backgroundColor: c.accentSoft, borderRadius: 3, overflow: 'hidden' },
-  page: { padding: 22, gap: 18 },
-  title: { fontSize: 30, fontWeight: '700', color: c.ink },
-  body: { color: c.muted, fontSize: 16, lineHeight: 24 },
-  card: { backgroundColor: c.surface, padding: 20, gap: 14, borderRadius: 22 },
-  label: { color: c.accent, fontSize: 17, fontWeight: '600' },
-  error: { color: c.danger, fontSize: 15 },
+  page: { padding: 16, gap: 16 },
+  title: { fontSize: type.heading, fontWeight: '700', color: c.ink },
+  body: { color: c.muted, fontSize: type.body, lineHeight: 24 },
+  card: { backgroundColor: c.surface, padding: 16, gap: 16, borderRadius: 22 },
+  label: { color: c.accent, fontSize: type.body, fontWeight: '600' },
+  error: { color: c.danger, fontSize: type.body },
 })

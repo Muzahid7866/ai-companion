@@ -1,3 +1,4 @@
+import { SectionCover } from '../components/SectionCover'
 import React, { useEffect, useState } from 'react'
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
@@ -9,7 +10,7 @@ import type { createApi } from '../services/api'
 import { dueLabel, goalError, progress, stepLines } from '../services/goals'
 import { localDay, shiftDay } from '../services/moods'
 import type { Goal, GoalStatus } from '../types/contract'
-import { colors as c } from '../theme/tokens'
+import { colors as c, type } from '../theme/tokens'
 
 type Api = ReturnType<typeof createApi>
 const statuses = [{ value: 'active', label: 'Active' }, { value: 'done', label: 'Done' }, { value: 'archived', label: 'Archived' }] as const
@@ -162,13 +163,15 @@ export function Goals({ api, ask, openId }: { api: Api; ask: (goal: Goal) => voi
   const shown = goals?.filter(item => item.status === status)
   return <ScrollView contentContainerStyle={ui.page} refreshControl={<RefreshControl refreshing={refreshing} colors={[c.accent]}
     enabled={!busy} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)) }} />}>
-    <Text style={ui.title}>Goals</Text>
+    <SectionCover title="Goals" icon="target" detail={goals && goals.length
+      ? goals.filter(item => item.status === 'active').length + ' active · ' + goals.filter(item => item.status === 'done').length + ' completed'
+      : undefined} />
     <Action label="New goal" disabled={!goals} onPress={() => setCreating(true)} />
     <Chips label="Goal status" options={statuses} value={status} onChange={setStatus} />
     <Notice text={error} />
     {!!error && <Link label="Reload goals" disabled={busy} onPress={load} />}
     {!goals && busy && <ActivityIndicator color={c.accent} />}
-    {shown && !shown.length && <View style={[ui.card, { alignItems: 'center', paddingVertical: 28 }]}>
+    {shown && !shown.length && <View style={[ui.card, { alignItems: 'center', paddingVertical: 32 }]}>
       <View style={ui.back}><Feather name={status === 'active' ? 'target' : status === 'done' ? 'check' : 'archive'} size={22} color={c.accent} /></View>
       <Text style={ui.label}>{status === 'active' ? 'No active goals' : status === 'done' ? 'No completed goals' : 'No archived goals'}</Text>
       <Text style={[ui.body, { textAlign: 'center' }]}>{status === 'active' ? 'Pick one thing to work on and split it into small steps.'
@@ -177,7 +180,7 @@ export function Goals({ api, ask, openId }: { api: Api; ask: (goal: Goal) => voi
     {shown?.map(item => <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={'Open goal ' + item.title}
       onPress={() => setOpen(item.id)} style={({ pressed }) => [ui.card, pressed && { backgroundColor: c.accentSoft }]}>
       <View style={ui.row}>
-        <Text numberOfLines={2} style={{ flex: 1, fontSize: 18, fontWeight: '600', color: c.ink }}>{item.title}</Text>
+        <Text numberOfLines={2} style={{ flex: 1, fontSize: type.body, fontWeight: '600', color: c.ink }}>{item.title}</Text>
         <Feather name="chevron-right" size={18} color={c.muted} />
       </View>
       <GoalProgress goal={item} />

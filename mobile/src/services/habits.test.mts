@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createApi } from './api.ts'
-import { duration, habitError, headline, reviewRows } from './habits.ts'
+import { duration, habitError, headline, reviewRows, weekActivity } from './habits.ts'
 
 const zero = { moodAverage: null, checkIns: 0, habitsDone: 0, focusMinutes: 0, goalsDone: 0, notesSaved: 0, messagesSent: 0 }
 const review = (current: object, previous: object = {}) =>
@@ -33,4 +33,16 @@ test('0.6 answers are checked', async () => {
   assert.deepEqual(await api.review('2026-12-30', 330), answer)
   answer = review({ moodAverage: 9 })
   await assert.rejects(api.review('2026-12-30', 330), { code: 'INVALID_RESPONSE' })
+})
+
+test('daily activity aligns habit ticks with focus minutes, including empty days', () => {
+  const focus = [15, 0, 0, 0, 0, 0, 85]
+  const habits = [
+    { week: [true, false, false, false, false, false, true] },
+    { week: [false, true, false, false, false, false, true] },
+  ]
+  const week = weekActivity(habits, focus)
+  assert.deepEqual(week.map(day => day.completed), [1, 1, 0, 0, 0, 0, 2])
+  assert.deepEqual(week[6], { minutes: 85, completed: 2 })
+  assert.deepEqual(weekActivity([], focus)[0], { minutes: 15, completed: 0 })
 })

@@ -37,7 +37,7 @@ export function GoalDate({ value, change, disabled }: {
     </Pressable>
     {month && <Modal transparent visible onRequestClose={close}>
       <View style={[ui.shade, { justifyContent: 'center', alignItems: 'center' }]}>
-        <View style={[ui.card, { width: '98%', maxWidth: 420, padding: 10, maxHeight: '85%' }]}>
+        <View style={[ui.card, { width: '98%', maxWidth: 420, padding: 8, maxHeight: '85%' }]}>
           <View style={ui.row}>
             {navigate(-1)}
             <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[ui.label, { flex: 1, textAlign: 'center' }]}>

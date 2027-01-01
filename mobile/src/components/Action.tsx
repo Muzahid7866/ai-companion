@@ -1,6 +1,6 @@
 ﻿import React from 'react'
 import { ActivityIndicator, Pressable, Text, StyleSheet } from 'react-native'
-import { colors } from '../theme/tokens'
+import { colors, type } from '../theme/tokens'
 
 type Props = {
   label: string
@@ -22,9 +22,9 @@ export function Action({ label, onPress, secondary, danger, disabled, loading }:
   </Pressable>
 }
 const s = StyleSheet.create({
-  button: { minHeight: 50, alignItems: 'center', justifyContent: 'center', padding: 14,
+  button: { minHeight: 50, alignItems: 'center', justifyContent: 'center', padding: 16,
     borderRadius: 14, backgroundColor: colors.accent },
   secondary: { backgroundColor: colors.accentSoft },
   danger: { backgroundColor: colors.danger },
-  label: { fontWeight: '600', fontSize: 16 },
+  label: { fontWeight: '600', fontSize: type.body },
 })

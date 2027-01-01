@@ -77,6 +77,7 @@ test('mobile adapter with Express, PostgreSQL 16 and mock providers', async () =
       const turn = await a.chat('companion', 'Aaj kya karun?', note.id)
       const again = await guest.login(email, password)
       const reopened = createApi(base, () => again.token)
+      assert.deepEqual((await reopened.notes('top drawer')).items, [note])
       assert.deepEqual((await reopened.messages('companion')).items, [turn.user, turn.assistant])
       assert.deepEqual((await b.messages('companion')).items, [])
       const down = createApi(await listen(mockDownAiProvider), () => first.token)
@@ -90,6 +91,8 @@ test('mobile adapter with Express, PostgreSQL 16 and mock providers', async () =
       assert.deepEqual((await reopened.messages('coach')).items, [voice.user, voice.assistant])
       await a.deleteNote(note.id)
       assert.deepEqual((await reopened.notes()).items, [])
+      assert.deepEqual((await reopened.notes('top drawer')).items, [])
+      assert.deepEqual((await reopened.messages('coach')).items, [voice.user, voice.assistant])
 
       // Contract 0.4
       const today = localDay()
@@ -160,13 +163,26 @@ test('mobile adapter with Express, PostgreSQL 16 and mock providers', async () =
       await a.logout()
       await assert.rejects(a.notes(), failed(401))
       await reopened.addNote('Cascade test')
+      await reopened.saveMood(today, 3, 'New check-in')
+      const cascadeGoal = await reopened.addGoal({ title: 'Read', details: '', targetDate: null, steps: ['Pick a book'] })
+      const cascadeHabit = await reopened.addHabit({ title: 'Stretch', icon: 'exercise' })
+      await reopened.markHabit(cascadeHabit.id, today, true)
+      const otherNote = await b.addNote('Separate account')
+      const owner = (await pool.query('SELECT id FROM users WHERE email = $1', [email])).rows[0].id
+      const owned = ['sessions', 'memories', 'messages', 'usage_daily', 'moods', 'goals', 'habits', 'focus_sessions']
+      for (const table of owned) {
+        assert.ok((await pool.query('SELECT 1 FROM ' + table + ' WHERE owner_id = $1', [owner])).rowCount, table)
+      }
       await reopened.removeAccount(password)
       await assert.rejects(reopened.notes(), failed(401))
       await assert.rejects(guest.login(email, password), failed(401))
-      assert.deepEqual((await b.notes()).items, [])
-      for (const table of ['memories', 'messages', 'usage_daily', 'habits', 'focus_sessions']) {
-        assert.equal((await pool.query('SELECT 1 FROM ' + table)).rowCount, 0)
+      assert.deepEqual((await b.notes()).items, [otherNote])
+      for (const table of owned) {
+        assert.equal((await pool.query('SELECT 1 FROM ' + table + ' WHERE owner_id = $1', [owner])).rowCount, 0, table)
       }
+      assert.equal((await pool.query('SELECT 1 FROM users WHERE id = $1', [owner])).rowCount, 0)
+      assert.equal((await pool.query('SELECT 1 FROM goal_steps WHERE goal_id = $1', [cascadeGoal.id])).rowCount, 0)
+      assert.equal((await pool.query('SELECT 1 FROM habit_days WHERE habit_id = $1', [cascadeHabit.id])).rowCount, 0)
     } finally {
       for (const server of servers) server.close()
       await pool.end()

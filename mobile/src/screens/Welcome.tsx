@@ -7,12 +7,12 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Account } from '../hooks/useSession'
 import type { Mode } from '../services/session'
-import { confirmError, emailError, passwordError } from '../services/validation'
+import { confirmError, emailError, passwordError, passwordHint } from '../services/validation'
 import { colors, space } from '../theme/tokens'
 import { useBack } from '../hooks/useBack'
 
 const logo = require('../../assets/companion-v2.png')
-const waves = require('../../assets/auth-waves.png')
+const landscape = require('../../assets/alpine.png')
 const gradient = require('../../assets/button-gradient.png')
 
 function ErrorText({ text }: { text: string }) {
@@ -43,7 +43,7 @@ function Field({ label, icon, error, hint, right, ...input }: TextInputProps & {
 function Submit({ label, busy, onPress }: { label: string; busy: boolean; onPress: () => void }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={busy} onPress={onPress}
     accessibilityState={{ disabled: busy, busy }} style={({ pressed }) => ({ opacity: pressed || busy ? 0.75 : 1 })}>
-    <ImageBackground source={gradient} resizeMode="stretch" style={s.submit} imageStyle={s.submitImage}>
+    <ImageBackground source={gradient} resizeMode="cover" style={s.submit} imageStyle={s.submitImage}>
       {busy ? <ActivityIndicator color={colors.white} /> : <Text style={s.submitText}>{label}</Text>}
     </ImageBackground>
   </Pressable>
@@ -80,7 +80,7 @@ function Form({ account, mode, change }: { account: Account; mode: Mode; change:
       keyboardType="email-address" editable={!busy} value={email} onChangeText={edit(setEmail)}
       error={attempted ? emailIssue : ''} />
     <Field {...secret} label="Password" value={password} onChangeText={edit(setPassword)}
-      error={attempted ? passwordIssue : ''} hint={registering ? '12–128 characters' : undefined}
+      error={attempted ? passwordIssue : ''} hint={registering ? passwordHint(password) : undefined}
       right={<Pressable accessibilityRole="button" disabled={busy} onPress={() => setVisible(!visible)}
         accessibilityLabel={visible ? 'Hide password' : 'Show password'} style={s.toggle}>
         <Text style={s.link}>{visible ? 'Hide' : 'Show'}</Text>
@@ -162,7 +162,7 @@ export function Welcome({ account, typing }: { account: Account; typing: boolean
   return <View style={s.screen}>
     <ScrollView ref={scroll} bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
       <View style={[s.header, typing && s.headerSmall]}>
-        <View style={s.art}><Image source={waves} style={s.waves} resizeMode="stretch" accessible={false} /></View>
+        <View style={s.art}><Image source={landscape} style={s.landscape} resizeMode="stretch" accessible={false} /></View>
         <View style={s.brandRow}>
           {registering && <Pressable accessibilityRole="button" accessibilityLabel="Back to log in"
             disabled={account.busy} onPress={() => change('login')} style={s.back}>
@@ -188,23 +188,23 @@ export function Welcome({ account, typing }: { account: Account; typing: boolean
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
   page: { flexGrow: 1 },
-  header: { minHeight: 310, justifyContent: 'space-between', gap: 110, overflow: 'hidden', backgroundColor: colors.navy,
+  header: { minHeight: 310, justifyContent: 'space-between', gap: 80, overflow: 'hidden', backgroundColor: colors.navy,
     paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: 48 },
   headerSmall: { minHeight: 0, paddingBottom: 38 },
-  art: { position: 'absolute', top: 0, left: 0, right: 0 },
-  waves: { width: '100%', height: 310 },
+  art: { ...StyleSheet.absoluteFill, opacity: .82 },
+  landscape: { width: '100%', height: '100%' },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
   back: { width: 48, height: 48, marginLeft: -14, marginRight: -8, alignItems: 'center', justifyContent: 'center' },
   mark: { width: 36, height: 36, borderRadius: 11 },
   brand: { flex: 1, fontSize: 21, fontWeight: '700', letterSpacing: -.5, color: colors.white },
   stage: { flexShrink: 1, fontSize: 12, fontWeight: '600', color: colors.white, backgroundColor: 'rgba(13,19,41,.72)',
     paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, overflow: 'hidden' },
-  heading: { fontSize: 34, lineHeight: 41, letterSpacing: -1.1, fontWeight: '800', color: colors.white },
+  heading: { fontSize: 32, lineHeight: 40, letterSpacing: -1.1, fontWeight: '800', color: colors.white },
   subtitle: { marginTop: 4, fontSize: 16, lineHeight: 23, color: '#C9D0EA' },
   sheet: { flexGrow: 1, marginTop: -26, borderTopLeftRadius: 28, borderTopRightRadius: 28,
     backgroundColor: colors.surface, paddingHorizontal: space.lg, paddingTop: space.lg },
   form: { gap: 16 },
-  group: { gap: 7 },
+  group: { gap: 8 },
   label: { fontSize: 15, fontWeight: '600', color: colors.ink },
   field: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, borderRadius: 16, borderWidth: 1.5,
     borderColor: colors.border, backgroundColor: colors.background },
@@ -217,7 +217,7 @@ const s = StyleSheet.create({
   error: { color: colors.danger, fontSize: 14, lineHeight: 21 },
   submit: { minHeight: 56, marginTop: 4, padding: 14, alignItems: 'center', justifyContent: 'center' },
   submitImage: { borderRadius: 28 },
-  submitText: { color: colors.white, fontSize: 17, fontWeight: '700' },
+  submitText: { color: colors.white, fontSize: 16, fontWeight: '700' },
   switch: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' },
   switchText: { color: colors.muted, fontSize: 15 },
   switchLink: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 },

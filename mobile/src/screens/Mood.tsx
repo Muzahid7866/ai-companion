@@ -7,7 +7,7 @@ import { useBack } from '../hooks/useBack'
 import type { createApi } from '../services/api'
 import { dayDate, dayName, faces, localDay, recentDays, shiftDay } from '../services/moods'
 import type { Mood as Entry, MoodSummary } from '../types/contract'
-import { colors as c } from '../theme/tokens'
+import { colors as c, type } from '../theme/tokens'
 
 type Api = ReturnType<typeof createApi>
 const colorsByMood = ['#D9808C', '#E8AE7C', '#A9B3C9', '#7FC8BB', '#4EA999']
@@ -54,7 +54,7 @@ export function MoodCard({ api, open, revision }: { api: Api; open: () => void; 
     })
     return () => { active = false }
   }, [api, revision])
-  return <View style={[ui.card, { paddingVertical: 8, paddingHorizontal: 12, gap: 2 }]}>
+  return <View style={[ui.card, { paddingVertical: 8, gap: 4 }]}>
     <View style={ui.between}>
       <Text style={s.cardTitle}>{current ? 'Today’s mood' : 'How are you feeling?'}</Text>
       <Link label={current ? 'Note & history' : 'History'} onPress={open} />
@@ -183,12 +183,12 @@ export function Mood({ api, back }: { api: Api; back: () => void }) {
 }
 
 const s = StyleSheet.create({
-  cardTitle: { fontSize: 18, letterSpacing: -.4, fontWeight: '700', color: c.ink },
+  cardTitle: { fontSize: type.body, letterSpacing: -.4, fontWeight: '700', color: c.ink },
   faces: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   face: { flexGrow: 1, flexBasis: 44, alignItems: 'center', paddingVertical: 8, gap: 4, borderRadius: 14, borderWidth: 1, borderColor: 'transparent' },
   chosen: { backgroundColor: c.accentSoft, borderColor: c.accent },
-  faceText: { textAlign: 'center', fontSize: 12, color: c.muted },
+  faceText: { textAlign: 'center', fontSize: type.caption, color: c.muted },
   strip: { flexGrow: 1, gap: 2 },
   day: { flexGrow: 1, minWidth: 44, paddingHorizontal: 4, alignItems: 'center', gap: 4, minHeight: 58, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 })

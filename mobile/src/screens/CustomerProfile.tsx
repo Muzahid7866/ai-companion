@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import Feather from '@expo/vector-icons/Feather'
 import { Action } from '../components/Action'
 import type { Account } from '../hooks/useSession'
-import { colors as c } from '../theme/tokens'
+import { colors as c, type } from '../theme/tokens'
 import { ApiError, type createApi } from '../services/api'
 import { blankDetails, cleanDetails, detailsError, initials, languages, type Customer, type Details, type Entry, type ProfileData } from '../services/profile'
 import { emailError } from '../services/validation'
@@ -77,7 +77,7 @@ export function Editor(props: EditorProps) {
     <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
         <Text accessibilityRole="header" style={s.heading}>{adding ? 'Add customer' : props.mode === 'self' ? 'Edit profile' : 'Edit customer'}</Text>
-        {person ? <Text style={s.hint}>{person.email}</Text> : <View style={{ gap: 6 }}>
+        {person ? <Text style={s.hint}>{person.email}</Text> : <View style={{ gap: 8 }}>
           <Text style={s.label}>Email</Text>
           <TextInput accessibilityLabel="Customer email" value={email} editable={!busy} autoCapitalize="none"
             keyboardType="email-address" autoCorrect={false} maxLength={254} style={s.input}
@@ -89,7 +89,7 @@ export function Editor(props: EditorProps) {
           : 'These fields are optional. Account administrators can see them.'}</Text>
         {(['name', 'phone', 'city'] as const).map(key => {
           const label = { name: 'Full name', phone: 'Phone number', city: 'City' }[key]
-          return <View key={key} style={{ gap: 6 }}>
+          return <View key={key} style={{ gap: 8 }}>
             <Text style={s.label}>{label}</Text>
             <TextInput accessibilityLabel={label} style={s.input} value={draft[key]} editable={!busy}
               autoCapitalize="words" keyboardType={key === 'phone' ? 'phone-pad' : 'default'}
@@ -152,17 +152,17 @@ export function CustomerProfile({ account, openAdmin }: { account: Account; open
 }
 
 const s = StyleSheet.create({
-  page: { padding: 22, gap: 16, paddingBottom: 40 },
-  card: { padding: 18, gap: 14, borderRadius: 20, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  page: { padding: 16, gap: 16, paddingBottom: 40 },
+  card: { padding: 16, gap: 16, borderRadius: 24, backgroundColor: c.surface },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   avatar: { width: 54, height: 54, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: c.accentSoft },
-  initials: { fontSize: 20, color: c.accent, fontWeight: '700' },
-  name: { fontSize: 19, fontWeight: '700', color: c.ink, letterSpacing: -.4 },
-  hint: { color: c.muted, fontSize: 14, lineHeight: 20 },
-  fields: { gap: 13, paddingTop: 14, borderTopColor: c.border, borderTopWidth: StyleSheet.hairlineWidth },
-  label: { color: c.ink, fontSize: 15, fontWeight: '600' },
-  input: { minHeight: 52, paddingHorizontal: 14, borderRadius: 14, borderColor: c.border, borderWidth: 1, backgroundColor: c.surface, color: c.ink, fontSize: 16 },
+  initials: { fontSize: type.heading, color: c.accent, fontWeight: '700' },
+  name: { fontSize: type.body, fontWeight: '700', color: c.ink, letterSpacing: -.4 },
+  hint: { color: c.muted, fontSize: type.caption, lineHeight: 20 },
+  fields: { gap: 12, paddingTop: 16, borderTopColor: c.border, borderTopWidth: StyleSheet.hairlineWidth },
+  label: { color: c.ink, fontSize: type.body, fontWeight: '600' },
+  input: { minHeight: 52, paddingHorizontal: 16, borderRadius: 14, borderColor: c.border, borderWidth: 1, backgroundColor: c.surface, color: c.ink, fontSize: type.body },
   choice: { flex: 1, minHeight: 48, justifyContent: 'center', alignItems: 'center', backgroundColor: c.accentSoft, borderRadius: 14 },
-  heading: { color: c.ink, fontSize: 30, fontWeight: '700', letterSpacing: -1 },
+  heading: { color: c.ink, fontSize: type.heading, fontWeight: '700', letterSpacing: -1 },
   admin: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, backgroundColor: c.navy, borderRadius: 15 },
 })
