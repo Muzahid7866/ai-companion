@@ -1,4 +1,5 @@
 ﻿import React, { useEffect, useRef, useState } from 'react'
+import { SectionCover } from './SectionCover'
 import { Alert, AppState, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { clockText, playbackPosition } from '../services/playback'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -207,7 +208,7 @@ export function Voice({ send, agree, fixture, note, goal, close, recipient }: Pr
   return <Modal visible animationType="slide" onRequestClose={leave}>
     <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
     <ScrollView contentContainerStyle={s.page}>
-    <Text accessibilityRole="header" style={s.title}>Voice note</Text>
+    <SectionCover title="Voice note" icon="mic" photo="voice" />
     <View style={s.recipient}>
       <Feather name="send" color={c.accent} size={17} />
       <Text style={s.label}>To {recipient}</Text>
@@ -269,7 +270,6 @@ const s = StyleSheet.create({
   timer: { color: c.ink, fontVariant: ['tabular-nums'], fontSize: type.display, fontWeight: '600' },
   track: { backgroundColor: c.accentSoft, borderRadius: 3, overflow: 'hidden' },
   page: { padding: 16, gap: 16 },
-  title: { fontSize: type.heading, fontWeight: '700', color: c.ink },
   body: { color: c.muted, fontSize: type.body, lineHeight: 24 },
   card: { backgroundColor: c.surface, padding: 16, gap: 16, borderRadius: 24 },
   label: { color: c.accent, fontSize: type.body, fontWeight: '600' },

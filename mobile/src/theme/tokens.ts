@@ -10,6 +10,8 @@ export const colors = {
   glass: 'rgba(255,255,255,.09)', glassPressed: 'rgba(255,255,255,.2)', glassEdge: 'rgba(255,255,255,.18)', onDark: '#C9D0EA',
   // Over the mountain photo, so white text stays readable.
   photoShade: 'rgba(9,14,35,.52)',
+  // Darker, for small white text over photos that can be bright.
+  coverShade: 'rgba(9,14,35,.62)',
 }
 // 8-point grid; 4 and 12 are the half steps.
 export const space = { xs: 8, sm: 16, md: 24, lg: 32, xl: 40 }

@@ -1,20 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Alert, Animated, AppState, ImageBackground, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
-import { Chips, Link, ui } from './ui'
+import { Chips, Link, PhotoIcon, ui } from './ui'
 import { colors as c, type } from '../theme/tokens'
 import { clockText, freshFocus, timeLeft, toggleFocus, type Focus } from '../services/focus'
 import type { FocusSave } from '../hooks/useFocusSave'
 import type { DraftKey, Drafts, Change } from '../services/drafts'
 
 const prompts = [
-  { key: 'companion', label: 'Plan my day', en: 'Help me plan my day. Ask about my priorities one at a time.',
+  { key: 'companion', photo: 'agenda', icon: 'sun', label: 'Plan my day', en: 'Help me plan my day. Ask about my priorities one at a time.',
     hi: 'Mera din plan karne mein help karo. Meri priorities ek-ek karke poochho.' },
-  { key: 'coach', label: 'Practice an interview', en: 'Run a practice interview. Ask about the role first, then give me one question at a time.',
+  { key: 'coach', photo: 'coach', icon: 'briefcase', label: 'Practice an interview', en: 'Run a practice interview. Ask about the role first, then give me one question at a time.',
     hi: 'Mera mock interview lo. Pehle role poochho, phir ek baar mein ek sawaal poochho.' },
-  { key: 'coach', label: 'Break down a goal', en: 'Help me turn a goal into three small steps. Ask me what I want to achieve.',
+  { key: 'coach', photo: 'kits', icon: 'target', label: 'Break down a goal', en: 'Help me turn a goal into three small steps. Ask me what I want to achieve.',
     hi: 'Mere goal ko teen chhote steps mein baanto. Pehle mujhse mera goal poochho.' },
-  { key: 'memory', label: 'Daily journal', en: 'A small win today:\n\nWhat I learned:\n\nOne thing for tomorrow:',
+  { key: 'memory', photo: 'journal', icon: 'book-open', label: 'Daily journal', en: 'A small win today:\n\nWhat I learned:\n\nOne thing for tomorrow:',
     hi: 'Aaj ki chhoti jeet:\n\nMaine kya seekha:\n\nKal ka ek kaam:' },
 ] as const
 
@@ -150,6 +150,7 @@ export function HomeTools({ greeting, date, focus, update, motion, saved, drafts
       <Text style={ui.caption}>Edit before sending or saving. Nothing is sent automatically.</Text>
       {prompts.map(item => <Pressable key={item.label} accessibilityRole="button"
         onPress={() => usePrompt(item.key, item[language])} style={({ pressed }) => [s.option, pressed && s.pressed]}>
+        <PhotoIcon photo={item.photo} name={item.icon} />
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={ui.label}>{item.label}</Text><Text style={ui.caption}>{destinations[item.key]}</Text>
         </View>
@@ -179,6 +180,6 @@ const s = StyleSheet.create({
   actionLabel: { flexShrink: 1, fontSize: type.body, fontWeight: '600', color: c.white },
   pressedGlass: { backgroundColor: c.glassPressed },
   stacked: { flex: 0 },
-  option: { ...ui.row, minHeight: 56, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, paddingTop: 8 },
+  option: { ...ui.row, gap: 16, minHeight: 60, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, paddingTop: 8 },
   pressed: { opacity: .65 },
 })

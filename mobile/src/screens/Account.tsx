@@ -93,7 +93,7 @@ export function Profile({ account, previews, lock }: { account: Account; preview
   if (screen === 'security') return <Security api={account.api!} back={back} />
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.page, { justifyContent: 'flex-start', padding: 16 }]}>
     {deleting ? <DeleteForm account={account} back={toggle} /> : <>
-      <SectionCover title="Profile" icon="user" detail="Account, preferences and privacy" />
+      <SectionCover title="Profile" icon="user" photo="profile" detail="Account, preferences and privacy" />
       <CustomerProfile account={account} openAdmin={() => setDirectory(true)} />
       <View style={[s.card, { paddingVertical: 4, gap: 0 }]}>
         {([['replies', 'message-square', 'Replies and usage'], ['security', 'key', 'Password and devices']] as const).map(([id, icon, label]) =>

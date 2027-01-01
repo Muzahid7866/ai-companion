@@ -2,7 +2,7 @@ import { SectionCover } from '../components/SectionCover'
 import React, { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, Image, Keyboard, RefreshControl, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native'
 import { colors as c, type } from '../theme/tokens'
-import { Chips, confirm, explain, Header, Link, Menu, Notice, ui, useTask } from '../components/ui'
+import { Chips, confirm, explain, Header, Link, Menu, Notice, ui, useTask, PhotoIcon } from '../components/ui'
 import { GoalProgress, Goals } from './Goals'
 import { Mood, MoodCard } from './Mood'
 import { HabitCard, Progress } from './Progress'
@@ -112,7 +112,7 @@ function NoteList({ api, select, attach, drafts, edit }: Pick<Props, 'api' | 'dr
         setRefreshing(true)
         void load().finally(() => setRefreshing(false))
       }} />}>
-    <SectionCover title={select ? 'Share one note' : 'Saved notes'} icon="bookmark"
+    <SectionCover title={select ? 'Share one note' : 'Saved notes'} icon="bookmark" photo="memory"
       detail={select ? 'Only your next message will use this note. Its text may appear in chat history.'
         : 'Only notes you attach are shared with a chat.'} />
     {!select && <View style={s.card}>
@@ -536,7 +536,7 @@ function Home({ api, drafts, edit, focus, update, motion, saved, persona, choose
             onPress={() => { choose(p); navigate('Chat') }}
             style={({ pressed }) => [s.entry, i > 0 && s.divider, pressed && { backgroundColor: c.accentSoft }]}>
             {p === 'companion' ? <Image source={require('../../assets/companion-v2.png')} style={s.avatar} /> :
-              <View style={[s.avatar, { backgroundColor: c.accentSoft }]}><Feather name="briefcase" size={20} color={c.accent} /></View>}
+              <PhotoIcon photo="coach" name="briefcase" />}
             <View style={s.details}>
               <View style={s.between}>
                 <Text style={s.entryTitle}>{names[p]}</Text>
@@ -567,7 +567,7 @@ function Home({ api, drafts, edit, focus, update, motion, saved, persona, choose
       <Text accessibilityRole="header" style={s.sectionTitle}>Memory</Text>
       <Pressable accessibilityRole="button" onPress={() => navigate('Memory')}
         style={({ pressed }) => [s.panel, s.entry, pressed && { opacity: .7 }]}>
-        <View style={[s.avatar, { backgroundColor: c.accentSoft }]}><Feather name="bookmark" size={20} color={c.accent} /></View>
+        <PhotoIcon photo="memory" name="bookmark" />
         <View style={s.details}>
           <Text style={s.entryTitle}>{showPreviews && drafts.memory ? 'Continue note' : notes?.length ? notes.length + (notes.length === 1 ? ' saved note' : ' saved notes') : 'Saved notes'}</Text>
           <Text numberOfLines={1} style={s.preview}>{preview(showPreviews, drafts.memory, notes?.[0]?.text, 'Keep details for later')}</Text>

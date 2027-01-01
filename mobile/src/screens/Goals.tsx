@@ -163,7 +163,7 @@ export function Goals({ api, ask, openId }: { api: Api; ask: (goal: Goal) => voi
   const shown = goals?.filter(item => item.status === status)
   return <ScrollView contentContainerStyle={ui.page} refreshControl={<RefreshControl refreshing={refreshing} colors={[c.accent]}
     enabled={!busy} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)) }} />}>
-    <SectionCover title="Goals" icon="target" detail={goals && goals.length
+    <SectionCover title="Goals" icon="target" photo="goals" detail={goals && goals.length
       ? goals.filter(item => item.status === 'active').length + ' active · ' + goals.filter(item => item.status === 'done').length + ' completed'
       : undefined} />
     <Action label="New goal" disabled={!goals} onPress={() => setCreating(true)} />

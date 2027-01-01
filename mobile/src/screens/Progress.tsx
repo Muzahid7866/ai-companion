@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { photos } from '../theme/photos'
 import { ActivityIndicator, Animated, ImageBackground, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { ActivityWeek } from '../components/ActivityWeek'
 import { Action } from '../components/Action'
-import { Chips, confirm, Header, Link, Menu, Notice, ui, useTask } from '../components/ui'
+import { Chips, confirm, Header, Link, Menu, Notice, ui, useTask, PhotoIcon } from '../components/ui'
 import { useBack } from '../hooks/useBack'
 import { ApiError, type createApi } from '../services/api'
 import { days, doneToday, habitError, headline, icons, picture, reviewRows, starters } from '../services/habits'
@@ -91,7 +92,10 @@ export function HabitCard({ api, open, revision, motion, showTitles }: {
   const all = !!items?.length && done === items.length
   return <View style={[ui.card, { paddingVertical: 12, paddingHorizontal: 16, gap: 8 }]}>
     <View style={ui.between}>
-      <Text style={s.title}>{all ? 'All habits done' : 'Today’s habits'}</Text>
+      <View style={[ui.row, { gap: 12, flexShrink: 1 }]}>
+        <PhotoIcon photo="habits" name="repeat" />
+        <Text style={[s.title, { flexShrink: 1 }]}>{all ? 'All habits done' : 'Today’s habits'}</Text>
+      </View>
       {!!items?.length && <View style={[s.badge, all && { backgroundColor: c.doneSoft }]}>
         <Text style={[s.count, all && { color: c.doneInk }]}>{done} / {items.length} done</Text>
       </View>}
@@ -155,7 +159,7 @@ export function Progress({ api, back, motion }: { api: Api; back: () => void; mo
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ui.page}>
     <Header title="Your progress" back={back} disabled={busy} />
     {missing && <Text style={ui.body}>This server does not support habits yet.</Text>}
-    {review && review.to === day && <ImageBackground source={require('../../assets/alpine.png')} resizeMode="cover" accessible={false} style={s.hero}>
+    {review && review.to === day && <ImageBackground source={photos.habits} resizeMode="cover" accessible={false} style={s.hero}>
       <View style={s.shade}>
         <View style={s.kicker}>
           <Feather name="trending-up" color={c.onDark} size={16} />
@@ -241,7 +245,7 @@ const s = StyleSheet.create({
   starter: { backgroundColor: c.accentSoft, borderRadius: 14, paddingHorizontal: 12 },
   dot: { width: 14, height: 14, borderRadius: 7, backgroundColor: c.border },
   hero: { backgroundColor: c.navy, borderRadius: 24, overflow: 'hidden' },
-  shade: { backgroundColor: c.photoShade, minHeight: 132, padding: 16, gap: 8, justifyContent: 'flex-end' },
+  shade: { backgroundColor: c.coverShade, minHeight: 132, padding: 16, gap: 8, justifyContent: 'flex-end' },
   heroText: { fontSize: type.heading, lineHeight: 27, fontWeight: '700', letterSpacing: -.4, color: c.white },
   kicker: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   eyebrow: { fontSize: type.caption, letterSpacing: 1.3, color: c.onDark, fontWeight: '700' },

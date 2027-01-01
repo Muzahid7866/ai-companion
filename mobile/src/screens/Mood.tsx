@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react'
+import { SectionCover } from '../components/SectionCover'
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { Action } from '../components/Action'
-import { confirm, Header, Link, Notice, ui, useTask } from '../components/ui'
+import { confirm, Header, Link, Notice, ui, useTask, PhotoIcon } from '../components/ui'
 import { useBack } from '../hooks/useBack'
 import type { createApi } from '../services/api'
 import { dayDate, dayName, faces, localDay, recentDays, shiftDay } from '../services/moods'
@@ -57,7 +58,10 @@ export function MoodCard({ api, open, revision }: { api: Api; open: () => void; 
   }, [api, revision])
   return <View style={[ui.card, { paddingVertical: 8, gap: 4 }]}>
     <View style={ui.between}>
-      <Text style={s.cardTitle}>{current ? 'Today’s mood' : 'How are you feeling?'}</Text>
+      <View style={[ui.row, { gap: 12, flexShrink: 1 }]}>
+        <PhotoIcon photo="mood" name="smile" />
+        <Text style={[s.cardTitle, { flexShrink: 1 }]}>{current ? 'Today’s mood' : 'How are you feeling?'}</Text>
+      </View>
       <Link label={current ? 'Note & history' : 'History'} onPress={open} />
     </View>
     <Faces value={current?.mood} disabled={busy || entry === undefined} onChange={mood =>
@@ -119,6 +123,7 @@ export function Mood({ api, back }: { api: Api; back: () => void }) {
   const highest = Math.max(1, ...(summary?.counts30 ?? []))
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ui.page}>
     <Header title="Mood" back={leave} disabled={busy} />
+    {!support && <SectionCover title="How was your day?" detail="A face is enough. A note is optional." icon="smile" photo="mood" />}
     {!!support && <Support text={support} close={() => setSupport('')} />}
     {moods && <>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.strip}

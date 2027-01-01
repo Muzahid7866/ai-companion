@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react'
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { ApiError } from '../services/api'
 import { colors as c, space, type } from '../theme/tokens'
+import { photos, type Photo } from '../theme/photos'
 
 export function explain(e: unknown) {
   if (e instanceof ApiError) {
@@ -63,6 +64,14 @@ export function RowIcon({ name }: { name: Icon }) {
   return <View style={ui.iconBox}><Feather name={name} size={18} color={c.accent} /></View>
 }
 
+/** A feature's photo with its icon as a small badge. The text beside it says what it is. */
+export function PhotoIcon({ photo, name, size = 44 }: { photo: Photo; name: Icon; size?: number }) {
+  return <View accessible={false} importantForAccessibility="no-hide-descendants" style={{ width: size, height: size }}>
+    <Image source={photos[photo]} resizeMode="cover" style={{ width: size, height: size, borderRadius: 14 }} />
+    <View style={ui.badge}><Feather name={name} size={12} color={c.accent} /></View>
+  </View>
+}
+
 export function SettingLabel({ name, label }: { name: Icon; label: string }) {
   return <View style={[ui.row, { flexShrink: 1 }]}>
     <RowIcon name={name} />
@@ -121,6 +130,8 @@ export function Menu({ title, items, close }: { title: string; items: MenuItem[]
 
 export const ui = StyleSheet.create({
   iconBox: { width: 36, height: 36, borderRadius: 12, backgroundColor: c.accentSoft,
+    alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', right: -4, bottom: -4, width: 22, height: 22, borderRadius: 11, backgroundColor: c.surface,
     alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
