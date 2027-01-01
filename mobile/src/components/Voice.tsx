@@ -207,7 +207,7 @@ export function Voice({ send, agree, fixture, note, goal, close, recipient }: Pr
   return <Modal visible animationType="slide" onRequestClose={leave}>
     <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
     <ScrollView contentContainerStyle={s.page}>
-    <Text style={s.title}>Voice note</Text>
+    <Text accessibilityRole="header" style={s.title}>Voice note</Text>
     <View style={s.recipient}>
       <Feather name="send" color={c.accent} size={17} />
       <Text style={s.label}>To {recipient}</Text>
@@ -225,7 +225,7 @@ export function Voice({ send, agree, fixture, note, goal, close, recipient }: Pr
       {note && <Text numberOfLines={3} style={s.body}>Attached note · {note}</Text>}
       {goal && <Text numberOfLines={2} style={s.body}>Attached goal · {goal}</Text>}
       <View style={s.recorder}>
-        <View style={[s.symbol, phase === 'recording' && { backgroundColor: '#FFE4E8' }]}>
+        <View style={[s.symbol, phase === 'recording' && { backgroundColor: c.dangerSoft }]}>
           <Feather name={phase === 'ready' ? 'check' : 'mic'} size={34}
             color={phase === 'recording' ? c.danger : c.accent} />
         </View>
@@ -271,7 +271,7 @@ const s = StyleSheet.create({
   page: { padding: 16, gap: 16 },
   title: { fontSize: type.heading, fontWeight: '700', color: c.ink },
   body: { color: c.muted, fontSize: type.body, lineHeight: 24 },
-  card: { backgroundColor: c.surface, padding: 16, gap: 16, borderRadius: 22 },
+  card: { backgroundColor: c.surface, padding: 16, gap: 16, borderRadius: 24 },
   label: { color: c.accent, fontSize: type.body, fontWeight: '600' },
   error: { color: c.danger, fontSize: type.body },
 })

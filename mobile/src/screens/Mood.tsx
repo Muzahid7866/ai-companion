@@ -42,6 +42,7 @@ function Support({ text, close }: { text: string; close: () => void }) {
 /** Today's check-in on Home. One tap saves; the full screen adds a note. */
 export function MoodCard({ api, open, revision }: { api: Api; open: () => void; revision: number }) {
   const [entry, setEntry] = useState<Entry | null>()
+  const [support, setSupport] = useState('')
   const { busy, error, run } = useTask()
   const today = localDay()
   // After midnight the loaded entry belongs to yesterday.
@@ -60,7 +61,13 @@ export function MoodCard({ api, open, revision }: { api: Api; open: () => void; 
       <Link label={current ? 'Note & history' : 'History'} onPress={open} />
     </View>
     <Faces value={current?.mood} disabled={busy || entry === undefined} onChange={mood =>
-      run(async () => { setEntry((await api.saveMood(localDay(), mood, current?.note ?? '')).entry) })} />
+      run(async () => {
+        // The kept note can still call for the helpline.
+        const result = await api.saveMood(localDay(), mood, current?.note ?? '')
+        setSupport(result.support ?? '')
+        setEntry(result.entry)
+      })} />
+    {!!support && <Support text={support} close={() => setSupport('')} />}
     {!!error && <Notice text="Couldn’t load or save your check-in. Pull down to try again." />}
   </View>
 }

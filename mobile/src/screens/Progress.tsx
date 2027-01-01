@@ -155,7 +155,7 @@ export function Progress({ api, back, motion }: { api: Api; back: () => void; mo
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ui.page}>
     <Header title="Your progress" back={back} disabled={busy} />
     {missing && <Text style={ui.body}>This server does not support habits yet.</Text>}
-    {review && review.to === day && <ImageBackground source={require('../../assets/alpine.png')} resizeMode="cover" accessible={false} style={s.hero}>
+    {review && review.to === day && <ImageBackground source={require('../../assets/alpine.png')} resizeMode="cover" imageStyle={{ width: '100%', height: '100%' }} accessible={false} style={s.hero}>
       <View style={s.shade}>
         <View style={s.kicker}>
           <Feather name="trending-up" color={c.onDark} size={16} />
@@ -241,7 +241,7 @@ const s = StyleSheet.create({
   starter: { backgroundColor: c.accentSoft, borderRadius: 14, paddingHorizontal: 12 },
   dot: { width: 14, height: 14, borderRadius: 7, backgroundColor: c.border },
   hero: { backgroundColor: c.navy, borderRadius: 24, overflow: 'hidden' },
-  shade: { backgroundColor: "rgba(9,17,41,.52)", minHeight: 132, padding: 16, gap: 8, justifyContent: 'flex-end' },
+  shade: { backgroundColor: c.photoShade, minHeight: 132, padding: 16, gap: 8, justifyContent: 'flex-end' },
   heroText: { fontSize: type.heading, lineHeight: 27, fontWeight: '700', letterSpacing: -.4, color: c.white },
   kicker: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   eyebrow: { fontSize: type.caption, letterSpacing: 1.3, color: c.onDark, fontWeight: '700' },

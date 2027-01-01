@@ -135,7 +135,7 @@ function NoteList({ api, select, attach, drafts, edit }: Pick<Props, 'api' | 'dr
     </View>}
     <View style={[s.row, s.search]}>
       <Feather name="search" size={18} color={c.muted} />
-      <TextInput accessibilityLabel="Search notes" style={{ flex: 1, minHeight: 48, color: c.ink, fontSize: 16 }} placeholderTextColor={c.muted}
+      <TextInput accessibilityLabel="Search notes" style={{ flex: 1, minHeight: 48, color: c.ink, fontSize: type.body }} placeholderTextColor={c.muted}
         placeholder="Search saved notes" value={query} onChangeText={setQuery} />
       {query !== '' && <Link label="Clear" onPress={() => setQuery('')} />}
     </View>
@@ -318,7 +318,7 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
         <Feather name="search" size={18} color={c.muted} />
         <TextInput autoFocus accessibilityLabel="Search chat" placeholder="Search this chat"
           placeholderTextColor={c.muted} value={search} onChangeText={setSearch} autoCorrect={false}
-          style={{ flex: 1, minHeight: 48, color: c.ink, fontSize: 16 }} returnKeyType="search" />
+          style={{ flex: 1, minHeight: 48, color: c.ink, fontSize: type.body }} returnKeyType="search" />
         <Link label="Done" onPress={() => { setSearch(null); setStarred(false) }} />
       </View>
       <Chips label="Messages to search" value={starred ? 'starred' : 'all'} onChange={value => setStarred(value === 'starred')}
@@ -388,7 +388,7 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
           {!!label && <Text style={[s.caption, { textAlign: 'center' }]}>{label}</Text>}
           <View style={[s.bubble, mine ? s.mine : s.theirs]}>
           <View style={[s.between, { flexWrap: 'nowrap' }]}>
-            <Text style={[s.caption, { fontSize: 12 }]}>{mine ? 'You' : names[persona]} · {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+            <Text style={s.caption}>{mine ? 'You' : names[persona]} · {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
           </View>
           {mine && receipt?.messageId === item.id && <View style={s.receipt}>
             <Feather name="bookmark" size={14} color={c.accent} />
@@ -421,7 +421,7 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
           <Text style={s.text}>{outgoing}</Text>
         </View>
         {arriving ? <View style={[s.bubble, s.theirs, { paddingBottom: 10 }]}>
-          <Text style={[s.caption, { fontSize: 12 }]}>{names[persona]} · Writing…</Text>
+          <Text style={s.caption}>{names[persona]} · Writing…</Text>
           <Text style={s.text}>{arriving}</Text>
         </View> : <View style={s.row}>
           <ActivityIndicator color={c.accent} />
@@ -528,7 +528,7 @@ function Home({ api, drafts, edit, focus, update, motion, saved, persona, choose
     <ToolBar open={openTools} />
     {failed && <Notice text="Couldn’t refresh everything. Pull down to try again." />}
     <View style={s.section}>
-      <Text style={s.sectionTitle}>Conversations</Text>
+      <Text accessibilityRole="header" style={s.sectionTitle}>Conversations</Text>
       <View style={s.panel}>
         {latest.map((p, i) => {
           const message = recent[p]
@@ -554,7 +554,7 @@ function Home({ api, drafts, edit, focus, update, motion, saved, persona, choose
     <MoodCard api={api} revision={revision} open={() => navigate('Mood')} />
     {goals && <View>
       <View style={s.between}>
-        <Text style={s.sectionTitle}>Goals</Text>
+        <Text accessibilityRole="header" style={s.sectionTitle}>Goals</Text>
         <Link label={goals.length ? 'See all (' + goals.length + ')' : 'Add a goal'} onPress={() => navigate('Goals')} />
       </View>
       {goals.slice(0, 1).map(goal => <Pressable key={goal.id} accessibilityRole="button" accessibilityLabel="Open goal"
@@ -564,7 +564,7 @@ function Home({ api, drafts, edit, focus, update, motion, saved, persona, choose
       </Pressable>)}
     </View>}
     <View style={s.section}>
-      <Text style={s.sectionTitle}>Memory</Text>
+      <Text accessibilityRole="header" style={s.sectionTitle}>Memory</Text>
       <Pressable accessibilityRole="button" onPress={() => navigate('Memory')}
         style={({ pressed }) => [s.panel, s.entry, pressed && { opacity: .7 }]}>
         <View style={[s.avatar, { backgroundColor: c.accentSoft }]}><Feather name="bookmark" size={20} color={c.accent} /></View>
@@ -637,7 +637,7 @@ const s = { ...ui, ...StyleSheet.create({
   messageAction: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   latest: { alignSelf: 'center', flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: c.accentSoft,
     borderRadius: 22, paddingHorizontal: 16, minHeight: 44 },
-  search: { backgroundColor: '#E6E8F1', paddingHorizontal: 16, borderRadius: 14 },
+  search: { backgroundColor: c.sunken, paddingHorizontal: 16, borderRadius: 14 },
   composer: { padding: 4, paddingLeft: 15, backgroundColor: c.surface, flexDirection: 'row',
     borderRadius: 26, borderWidth: 1, borderColor: c.border, alignItems: 'center' },
   message: { flex: 1, fontSize: type.body, minHeight: 46, maxHeight: 100, color: c.ink, paddingVertical: 8 },
@@ -658,7 +658,7 @@ const s = { ...ui, ...StyleSheet.create({
   prompt: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, minHeight: 48, backgroundColor: c.accentSoft, borderRadius: 14 },
   input: { color: c.ink, backgroundColor: c.surface, minHeight: 50, maxHeight: 100,
     borderWidth: 1, borderColor: c.border, padding: 12, borderRadius: 14, fontSize: type.body },
-  tabs: { marginTop: 8, marginHorizontal: 16, backgroundColor: '#E6E8F1', flexDirection: 'row', borderRadius: 16, padding: 4 },
+  tabs: { marginTop: 8, marginHorizontal: 16, backgroundColor: c.sunken, flexDirection: 'row', borderRadius: 16, padding: 4 },
   tab: { flex: 1, minHeight: 46, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   selected: { backgroundColor: c.surface },
   chat: { flex: 1, paddingHorizontal: 16, gap: 8, paddingBottom: 8 },

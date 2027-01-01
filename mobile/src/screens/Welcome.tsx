@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Account } from '../hooks/useSession'
 import type { Mode } from '../services/session'
 import { confirmError, emailError, passwordError, passwordHint } from '../services/validation'
-import { colors, space } from '../theme/tokens'
+import { colors, space, type } from '../theme/tokens'
 import { useBack } from '../hooks/useBack'
 
 const logo = require('../../assets/companion-v2.png')
@@ -196,30 +196,30 @@ const s = StyleSheet.create({
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
   back: { width: 48, height: 48, marginLeft: -14, marginRight: -8, alignItems: 'center', justifyContent: 'center' },
   mark: { width: 36, height: 36, borderRadius: 11 },
-  brand: { flex: 1, fontSize: 21, fontWeight: '700', letterSpacing: -.5, color: colors.white },
-  stage: { flexShrink: 1, fontSize: 12, fontWeight: '600', color: colors.white, backgroundColor: 'rgba(13,19,41,.72)',
+  brand: { flex: 1, fontSize: type.heading, fontWeight: '700', letterSpacing: -.5, color: colors.white },
+  stage: { flexShrink: 1, fontSize: type.caption, fontWeight: '600', color: colors.white, backgroundColor: 'rgba(13,19,41,.72)',
     paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, overflow: 'hidden' },
   heading: { fontSize: 32, lineHeight: 40, letterSpacing: -1.1, fontWeight: '800', color: colors.white },
-  subtitle: { marginTop: 4, fontSize: 16, lineHeight: 23, color: '#C9D0EA' },
+  subtitle: { marginTop: 4, fontSize: type.body, lineHeight: 23, color: colors.onDark },
   sheet: { flexGrow: 1, marginTop: -26, borderTopLeftRadius: 28, borderTopRightRadius: 28,
     backgroundColor: colors.surface, paddingHorizontal: space.lg, paddingTop: space.lg },
   form: { gap: 16 },
   group: { gap: 8 },
-  label: { fontSize: 15, fontWeight: '600', color: colors.ink },
+  label: { fontSize: type.body, fontWeight: '600', color: colors.ink },
   field: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, borderRadius: 16, borderWidth: 1.5,
     borderColor: colors.border, backgroundColor: colors.background },
   focus: { borderColor: colors.accent, backgroundColor: colors.surface },
   invalid: { borderColor: colors.danger },
-  input: { flex: 1, minHeight: 54, paddingHorizontal: 12, fontSize: 16, color: colors.ink },
+  input: { flex: 1, minWidth: 0, minHeight: 54, paddingHorizontal: 12, fontSize: type.body, color: colors.ink },
   toggle: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 },
-  link: { color: colors.accent, fontWeight: '700', fontSize: 15 },
-  hint: { color: colors.muted, fontSize: 14 },
-  error: { color: colors.danger, fontSize: 14, lineHeight: 21 },
+  link: { color: colors.accent, fontWeight: '700', fontSize: type.body },
+  hint: { color: colors.muted, fontSize: type.caption },
+  error: { color: colors.danger, fontSize: type.caption, lineHeight: 21 },
   submit: { minHeight: 56, marginTop: 4, padding: 14, alignItems: 'center', justifyContent: 'center' },
-  submitImage: { borderRadius: 28 },
-  submitText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+  submitImage: { borderRadius: 28, width: '100%', height: '100%' },
+  submitText: { color: colors.white, fontSize: type.body, fontWeight: '700' },
   switch: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' },
-  switchText: { color: colors.muted, fontSize: 15 },
+  switchText: { color: colors.muted, fontSize: type.body },
   switchLink: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 },
   intro: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.navy },
   introLogo: { width: 168, height: 168 },

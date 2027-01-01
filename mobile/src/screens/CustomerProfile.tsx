@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Tex
 import { SafeAreaView } from 'react-native-safe-area-context'
 import Feather from '@expo/vector-icons/Feather'
 import { Action } from '../components/Action'
+import { useKeyboard } from '../hooks/useKeyboard'
 import type { Account } from '../hooks/useSession'
 import { colors as c, type } from '../theme/tokens'
 import { ApiError, type createApi } from '../services/api'
@@ -48,6 +49,7 @@ export function Editor(props: EditorProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const lock = useRef(false)
+  const keyboard = useKeyboard()
   const manual = props.mode === 'admin' && (!props.person || props.person.source === 'manual')
   const issue = (adding && emailError(email)) || (manual && !draft.name.trim() && 'Enter a full name.') || detailsError(draft)
   const changed = JSON.stringify(cleanDetails(draft)) !== JSON.stringify(original) || email !== (person?.email ?? '')
@@ -75,7 +77,7 @@ export function Editor(props: EditorProps) {
   }
   return <Modal visible animationType="slide" onRequestClose={cancel}>
     <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.page, { paddingBottom: 40 + keyboard }]}>
         <Text accessibilityRole="header" style={s.heading}>{adding ? 'Add customer' : props.mode === 'self' ? 'Edit profile' : 'Edit customer'}</Text>
         {person ? <Text style={s.hint}>{person.email}</Text> : <View style={{ gap: 8 }}>
           <Text style={s.label}>Email</Text>
@@ -104,7 +106,7 @@ export function Editor(props: EditorProps) {
             <Text style={{ color: draft.language === language ? c.white : c.accent, fontWeight: '600' }}>{language}</Text>
           </Pressable>)}</View>
         <Text style={s.hint}>This records your preference. It doesn’t change the app language.</Text>
-        {!!((attempted && issue) || error) && <Text accessibilityRole="alert" style={{ color: c.danger }}>{issue || error}</Text>}
+        {!!((attempted && issue) || error) && <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: type.caption }}>{issue || error}</Text>}
         <Action label={adding ? 'Add customer' : 'Save changes'} onPress={save} loading={busy} disabled={!changed} />
         <Action label="Cancel" secondary disabled={busy} onPress={cancel} />
       </ScrollView>

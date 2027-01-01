@@ -1,9 +1,10 @@
 ﻿import React, { useState } from 'react'
 import { AccessibilityInfo, Animated, ActivityIndicator, View, Text, StyleSheet, Pressable, StatusBar, useWindowDimensions } from 'react-native'
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Keyboard, Image } from 'react-native'
+import { Image } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { useBack } from './src/hooks/useBack'
+import { useKeyboard } from './src/hooks/useKeyboard'
 import { useFocusSave } from './src/hooks/useFocusSave'
 import { freshFocus } from './src/services/focus'
 import { usePreviews } from './src/hooks/usePreviews'
@@ -93,14 +94,8 @@ function SignedIn({ account, typing, lock, tab, setTab }: {
 export default function App() {
   const account = useSession()
   const lock = useAppLock(!!account.expiresAt)
-  // Edge-to-edge Android doesn't resize the window, so the app makes room for the keyboard itself.
-  const [keyboard, setKeyboard] = useState(Keyboard.metrics()?.height ?? 0)
+  const keyboard = useKeyboard()
   const typing = keyboard > 0
-  React.useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', event => setKeyboard(event.endCoordinates.height))
-    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0))
-    return () => { show.remove(); hide.remove() }
-  }, [])
   const { width } = useWindowDimensions()
   // The signed-out screen draws its own navy header up to the status bar.
   const signedOut = account.configured && !account.blocked && !account.expiresAt

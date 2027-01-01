@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Alert, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Alert, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { Action } from '../components/Action'
 import { Chips, Header, Link, Notice, RowIcon, ui, useTask, type Icon } from '../components/ui'
@@ -9,7 +9,7 @@ import type { Goal, Persona } from '../types/contract'
 import { dayDate, localDay, shiftDay } from '../services/moods'
 import { dueLabel, goalError, progress } from '../services/goals'
 import { breath, collect, compose, prompts, schedule, templates, timeBlocks, worksheets, type LibraryItem } from '../services/toolkit'
-import { colors as c } from '../theme/tokens'
+import { colors as c, type } from '../theme/tokens'
 
 const tools = [
   ['Agenda', 'calendar', 'Deadlines and next steps'],
@@ -31,7 +31,7 @@ type Draft = (key: Persona | 'memory', text: string) => void
 export function ToolBar({ open }: { open: (tool?: Tool) => void }) {
   return <View style={s.stack}>
     <View style={ui.between}>
-      <Text style={ui.label}>Tools</Text>
+      <Text accessibilityRole="header" style={s.section}>Tools</Text>
       <Link label="View all" onPress={() => open()} />
     </View>
     <View style={s.grid}>{tools.slice(0,4).map(([name,icon]) =>
@@ -82,8 +82,9 @@ function Agenda({ api, open }: { api: Api; open: Open }) {
   const groups = schedule(goals ?? [], today)
   return <>
     <View style={ui.between}><Text style={ui.label}>Next seven days</Text>
-      <Link label={busy ? 'Updating…' : 'Refresh'} disabled={busy} onPress={load} /></View>
+      <Link label={busy ? 'Updating…' : error ? 'Try again' : 'Refresh'} disabled={busy} onPress={load} /></View>
     <Notice text={error} />
+    {!goals && busy && <ActivityIndicator accessibilityLabel="Loading goals" color={c.accent} />}
     {goals && !groups.some(g => g.items.length) && <Text style={ui.body}>No active goals. Create one from Goals or Goal kits.</Text>}
     {groups.filter(group => group.items.length).map(({name,items}) =>
       <View key={name} style={s.stack}>
@@ -101,7 +102,7 @@ function Agenda({ api, open }: { api: Api; open: Open }) {
               const next = await api.changeStep(g.id,step.id,{done:!step.done})
               update(previous => previous?.map(item => item.id === next.id ? next : item))
             })}>
-            <Feather name={step.done ? 'check-square' : 'square'} size={20} color={step.done ? c.doneInk : c.accent} />
+            <Feather name={step.done ? 'check-circle' : 'circle'} size={22} color={step.done ? c.done : c.muted} />
             <Text style={[ui.text,s.expand,step.done && s.done]}>{step.text}</Text>
           </Pressable>)}
         </View>)}
@@ -305,6 +306,7 @@ function FocusPlan({start}: {start: (minutes: number) => void}) {
 
 const s = StyleSheet.create({
   stack: { gap:8 },
+  section: { ...ui.label,fontWeight:'700',letterSpacing:-.25 },
   grid: { flexDirection:'row',flexWrap:'wrap',gap:8 },
   tile: { flexGrow:1,flexBasis:'46%',minWidth:136 },
   shortcut: { flexGrow:1,flexBasis:64,backgroundColor:c.surface,borderRadius:18,paddingVertical:16,paddingHorizontal:4,alignItems:'center',gap:8 },
@@ -319,7 +321,7 @@ const s = StyleSheet.create({
   dark: { backgroundColor:c.navy,borderRadius:28,alignItems:'center',padding:24,gap:16 },
   phase: { ...ui.heading,color:c.white,textAlign:'center' },
   circle: { minHeight:124,minWidth:124,borderRadius:80,borderWidth:3,borderColor:c.onDark,backgroundColor:c.glass,alignItems:'center',justifyContent:'center' },
-  number: { color:c.white,fontSize:44,fontWeight:'700' },
+  number: { color:c.white,fontSize:type.display,fontWeight:'700' },
   white: { ...ui.body,color:c.white },
   summary: { backgroundColor:c.accentSoft,padding:16,borderRadius:18,gap:4 },
 })

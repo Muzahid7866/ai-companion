@@ -85,7 +85,7 @@ export function HomeTools({ greeting, date, focus, update, motion, saved, drafts
   const command = running ? 'Pause' : !remaining ? 'Start again' : started ? 'Resume' : 'Start ' + minutes + ' minute focus session'
   const toggle = () => { const time = Date.now(); setNow(time); update(toggleFocus(focus, time)) }
   return <View style={{ gap: 16 }}>
-    <ImageBackground source={require('../../assets/alpine.png')} resizeMode="cover" style={s.hero} accessible={false}>
+    <ImageBackground source={require('../../assets/alpine.png')} resizeMode="cover" imageStyle={{ width: '100%', height: '100%' }} style={s.hero} accessible={false}>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(6,14,41,.21)" }]} />
       <View style={{ gap: 4 }}>
         <Text style={s.caption}>{date}</Text>
@@ -166,7 +166,7 @@ const s = StyleSheet.create({
   below: { marginHorizontal: 16 },
   caption: { fontSize: type.caption, color: c.white },
   greeting: { fontSize: type.heading, fontWeight: '700', letterSpacing: -.5, color: c.white },
-  glass: { padding: 16, gap: 16, borderRadius: 24, borderWidth: 1, borderColor: c.glassEdge, backgroundColor: "rgba(9,17,41,.57)" },
+  glass: { padding: 16, gap: 16, borderRadius: 24, borderWidth: 1, borderColor: c.glassEdge, backgroundColor: c.photoShade },
   timer: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   time: { fontSize: type.display, fontWeight: '700', color: c.white, letterSpacing: -1.5, fontVariant: ['tabular-nums'] },

@@ -113,8 +113,8 @@ function GoalPage({ api, goal, update, remove, close, ask }: {
         <Pressable accessibilityRole="checkbox" accessibilityLabel={step.text} accessibilityState={{ checked: step.done, disabled: busy }}
           disabled={busy} onPress={() => run(async () => update(await api.changeStep(goal.id, step.id, { done: !step.done })))}
           style={[ui.row, { flex: 1, minHeight: 46 }]}>
-          <Feather name={step.done ? 'check-circle' : 'circle'} size={22} color={step.done ? c.accent : c.muted} />
-          <Text style={[ui.text, { flex: 1 }, step.done && { color: c.muted, textDecorationLine: 'line-through' }]}>{step.text}</Text>
+          <Feather name={step.done ? 'check-circle' : 'circle'} size={22} color={step.done ? c.done : c.muted} />
+          <Text style={[ui.text, { flex: 1 }, step.done && { color: c.doneInk, textDecorationLine: 'line-through' }]}>{step.text}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={'Remove step ' + step.text} disabled={busy}
           onPress={() => confirm('Remove this step?', step.text, () => run(async () => update(await api.deleteStep(goal.id, step.id))), 'Remove')}
