@@ -124,15 +124,15 @@ test('one deadline covers all provider work, and the provider is told to stop', 
   // Each step fits in the deadline, but together they do not.
   const speech: SpeechProvider = {
     name: 'slow',
-    async transcribe(_audio, signal) { signals.push(signal); await wait(150); return 'Hi' },
-    async synthesize(_text, signal) { signals.push(signal); await wait(150); return Buffer.from('mp3') },
+    async transcribe(_audio, signal) { signals.push(signal); await wait(600); return 'Hi' },
+    async synthesize(_text, signal) { signals.push(signal); await wait(600); return Buffer.from('mp3') },
   }
-  const server = createApp(pool, config, { speech, providerTimeoutMs: 250 })
+  const server = createApp(pool, config, { speech, providerTimeoutMs: 1000 })
   const me = await person(server)
   assertError(await voice(server, me), 503, 'PROVIDER_DOWN')
   assert.equal(signals.length, 2)
   assert.ok(signals.every(signal => signal.aborted))
-  await wait(100)
+  await wait(400)
   assert.equal(await countMessages(me), 0, 'nothing is saved after the failure')
 })
 
@@ -155,12 +155,17 @@ test('self-harm wording is recognised in English, Hinglish and Hindi', () => {
     'Main marna chahta hoon', 'mar jaana chahti hu', 'ab jeena nahi chahta', 'jeene ka mann nahi hai', 'khudkushi', 'khud kushi',
     'aatmahatya karne ka soch raha', 'apni jaan de dungi', 'khud ko khatam kar lu', 'apni zindagi khatam karni hai',
     'मैं मरना चाहता हूँ', 'आत्महत्या', 'ख़ुदकुशी', 'अब जीना नहीं चाहती', 'अपनी ज़िन्दगी खत्म',
+    'I want to kill my self', 'i dont wanna live anymore', 'I don’t wanna be alive', 'I want to end it all', 'I want to be dead',
+    'mujhe marna hai', 'mujhe ab mar jana hai', 'marne ka man kar raha hai', 'mar jaun kya', 'ab jeena nahi hai',
+    'jeene ki ichha nahi hai', 'zindagi khatam karna chahta hu', 'apni life khatam kar lunga', 'apni life end karna chahti hu',
+    'मुझे मरना है', 'मरने का मन कर रहा है', 'अब जीना नहीं है', 'जीने की इच्छा नहीं है', 'ज़िंदगी ख़त्म करना चाहता हूँ',
   ]
   for (const text of crisis) assert.ok(isCrisis(text), text)
   const ordinary = [
     'Aaj ka din thoda busy tha', 'My phone battery is dead', 'Hasi se mar jaunga', 'I cut my finger while cooking',
     'This deadline is killing me', 'Resume kaise sudharun?', 'Khushi hui sunkar', 'Khud ko improve karna hai', 'मुझे खुशी हुई',
-    'I want to live in Mumbai', 'Keys in the top drawer',
+    'I want to live in Mumbai', 'Keys in the top drawer', 'I want to end it on time', 'Machhar marna hai', 'Kaam khatam karna hai',
+    'Marne ka mann nahi hai', 'Jeene ka tarika sikhna hai', 'Life mein kuch karna hai', 'Zindagi achhi hai', 'मरने का मन नहीं है',
   ]
   for (const text of ordinary) assert.ok(!isCrisis(text), text)
 })
@@ -182,6 +187,16 @@ test('a self-harm message gets the helpline, not the model, even with the limit 
   assert.equal(calls, 1)
   assert.equal(await countMessages(me), 4, 'the turn is saved like any other')
   assert.equal((await chat(createApp(pool, config, { ai: mockDownAiProvider }), me, 'I want to die')).status, 201)
+
+  const gone = '00000000-0000-4000-8000-000000000000'
+  for (const path of ['/v1/chat', '/v1/chat/stream']) {
+    const send = (text: string) =>
+      request(server).post(path).set(me.auth).send({ persona: 'companion', text, memoryId: gone, goalId: gone })
+    const answer = await send('mujhe marna hai')
+    assert.ok(answer.status < 300, `${path} answers although the attachment is gone`)
+    assertError(await send('Hi'), 404, 'NOT_FOUND')
+  }
+  assert.equal(calls, 1)
 })
 
 test('a spoken self-harm message gets the helpline, with text only when speech fails', async t => {

@@ -155,10 +155,10 @@ export function createChatService(pool: Pool, { ai, speech, limits, timeoutMs = 
     async send(
       ownerId: string, persona: Persona, text: string, chosen: Attached = {}, onText?: (text: string) => void,
     ): Promise<Turn> {
+      // No provider, daily limit or deleted attachment stands between the user and the helpline.
+      if (isCrisis(text)) return saveTurn(ownerId, persona, text, { text: CRISIS_REPLY })
       const attached = await attachedText(ownerId, chosen)
-      // No provider and no daily limit stands between the user and the helpline.
-      const answer = isCrisis(text) ? { text: CRISIS_REPLY }
-        : await limited(ownerId, 0, signal => reply(signal, ownerId, persona, text, attached, false, onText))
+      const answer = await limited(ownerId, 0, signal => reply(signal, ownerId, persona, text, attached, false, onText))
       return saveTurn(ownerId, persona, text, answer)
     },
 
