@@ -216,7 +216,7 @@ const s = StyleSheet.create({
   hint: { color: colors.muted, fontSize: type.caption },
   error: { color: colors.danger, fontSize: type.caption, lineHeight: 21 },
   submit: { minHeight: 56, marginTop: 4, padding: 14, alignItems: 'center', justifyContent: 'center' },
-  submitImage: { borderRadius: 28, width: '100%', height: '100%' },
+  submitImage: { borderRadius: 28 },
   submitText: { color: colors.white, fontSize: type.body, fontWeight: '700' },
   switch: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' },
   switchText: { color: colors.muted, fontSize: type.body },

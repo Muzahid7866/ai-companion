@@ -6,7 +6,7 @@ import { colors as c, type } from '../theme/tokens'
 type Props = { title: string; detail?: string; icon: 'target' | 'bookmark' | 'user' }
 
 export function SectionCover({ title, detail, icon }: Props) {
-  return <ImageBackground source={require('../../assets/alpine.png')} imageStyle={{ width: '100%', height: '100%' }} accessible={false} style={s.cover}>
+  return <ImageBackground source={require('../../assets/alpine.png')} accessible={false} style={s.cover}>
     <View style={s.row}>
       <View style={s.copy}>
         <Text accessibilityRole="header" style={s.title}>{title}</Text>

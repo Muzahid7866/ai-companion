@@ -85,7 +85,7 @@ export function HomeTools({ greeting, date, focus, update, motion, saved, drafts
   const command = running ? 'Pause' : !remaining ? 'Start again' : started ? 'Resume' : 'Start ' + minutes + ' minute focus session'
   const toggle = () => { const time = Date.now(); setNow(time); update(toggleFocus(focus, time)) }
   return <View style={{ gap: 16 }}>
-    <ImageBackground source={require('../../assets/alpine.png')} resizeMode="cover" imageStyle={{ width: '100%', height: '100%' }} style={s.hero} accessible={false}>
+    <ImageBackground source={require('../../assets/alpine.png')} resizeMode="cover" style={s.hero} accessible={false}>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(6,14,41,.21)" }]} />
       <View style={{ gap: 4 }}>
         <Text style={s.caption}>{date}</Text>

@@ -155,7 +155,7 @@ export function Progress({ api, back, motion }: { api: Api; back: () => void; mo
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ui.page}>
     <Header title="Your progress" back={back} disabled={busy} />
     {missing && <Text style={ui.body}>This server does not support habits yet.</Text>}
-    {review && review.to === day && <ImageBackground source={require('../../assets/alpine.png')} resizeMode="cover" imageStyle={{ width: '100%', height: '100%' }} accessible={false} style={s.hero}>
+    {review && review.to === day && <ImageBackground source={require('../../assets/alpine.png')} resizeMode="cover" accessible={false} style={s.hero}>
       <View style={s.shade}>
         <View style={s.kicker}>
           <Feather name="trending-up" color={c.onDark} size={16} />
