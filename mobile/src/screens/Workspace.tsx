@@ -1,8 +1,10 @@
 import { SectionCover } from '../components/SectionCover'
+import { Icon3D, Rise, Tilt } from '../components/Motion'
+import { logoFrames } from '../theme/logo3d'
 import React, { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, Image, Keyboard, RefreshControl, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native'
 import { colors as c, type } from '../theme/tokens'
-import { Chips, confirm, explain, Header, Link, Menu, Notice, ui, useTask, PhotoIcon } from '../components/ui'
+import { Chips, confirm, explain, Header, Link, Menu, Notice, ui, useTask, raised } from '../components/ui'
 import { GoalProgress, Goals } from './Goals'
 import { Mood, MoodCard } from './Mood'
 import { HabitCard, Progress } from './Progress'
@@ -112,7 +114,7 @@ function NoteList({ api, select, attach, drafts, edit }: Pick<Props, 'api' | 'dr
         setRefreshing(true)
         void load().finally(() => setRefreshing(false))
       }} />}>
-    <SectionCover title={select ? 'Share one note' : 'Saved notes'} icon="bookmark" photo="memory"
+    <SectionCover title={select ? 'Share one note' : 'Saved notes'} photo="memory"
       detail={select ? 'Only your next message will use this note. Its text may appear in chat history.'
         : 'Only notes you attach are shared with a chat.'} />
     {!select && <View style={s.card}>
@@ -156,7 +158,7 @@ function NoteList({ api, select, attach, drafts, edit }: Pick<Props, 'api' | 'dr
     {busy && !refreshing && <ActivityIndicator color={c.accent} />}
     {!!error && <Link label="Reload notes" onPress={load} disabled={busy} />}
     {loaded && !filtered.length && <Text style={s.body}>{query || filter !== 'all' ? 'No matching notes.' : 'No notes saved yet.'}</Text>}
-    {filtered.map(note => <View style={s.card} key={note.id}>
+    {filtered.map((note, i) => <Rise index={i} style={s.card} key={note.id}>
       <View style={[s.row, { alignItems: 'flex-start' }]}>
         <Text selectable style={[s.text, { flex: 1 }]}>{note.text}</Text>
         {!select && <Pressable accessibilityRole="button" accessibilityLabel={note.pinned ? 'Unpin note' : 'Pin note'}
@@ -177,7 +179,7 @@ function NoteList({ api, select, attach, drafts, edit }: Pick<Props, 'api' | 'dr
             }))} />
         </>}
       </View>
-    </View>)}
+    </Rise>)}
   </ScrollView>
 }
 
@@ -370,6 +372,7 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
         {!history.length ? 'No messages in this chat yet.' : starred && !query ? 'No starred messages yet. Tap the star on a message.' : 'No matching messages.'}
       </Text>}
       {loaded && !searching && !history.length && <View style={s.card}>
+        <View style={{ alignItems: 'center' }}><Icon3D name={persona === 'coach' ? 'coach' : 'chat'} size={112} float /></View>
         <Text style={s.heading}>{persona === 'coach' ? 'What are you working toward?' : 'How’s your day going?'}</Text>
         <Text style={s.body}>Write in English or Hinglish, or send a short voice note.</Text>
         {!draft && (persona === 'coach'
@@ -384,7 +387,7 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
         const mine = item.role === 'user'
         const label = dayLabel(item, visible[index - 1])
         // One view per message, so loading older ones keeps the reading position.
-        return <View key={item.id} style={{ gap: 12 }}>
+        return <Rise key={item.id} style={{ gap: 12 }}>
           {!!label && <Text style={[s.caption, { textAlign: 'center' }]}>{label}</Text>}
           <View style={[s.bubble, mine ? s.mine : s.theirs]}>
           <View style={[s.between, { flexWrap: 'nowrap' }]}>
@@ -413,7 +416,7 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
             </Pressable>)}
           </View>
         </View>
-        </View>
+        </Rise>
       })}
       {outgoing ? <>
         <View style={[s.bubble, s.mine, { paddingBottom: 10 }]}>
@@ -424,7 +427,7 @@ function Conversation({ api, persona, fixture, drafts, edit, typing, navigate, s
           <Text style={s.caption}>{names[persona]} · Writing…</Text>
           <Text style={s.text}>{arriving}</Text>
         </View> : <View style={s.row}>
-          <ActivityIndicator color={c.accent} />
+          <Icon3D name="prompts" size={44} float />
           <Text accessibilityLiveRegion="polite" style={s.caption}>Waiting for {names[persona]}…</Text>
         </View>}
       </> : busy && !refreshing && <ActivityIndicator color={c.accent} />}
@@ -527,7 +530,7 @@ function Home({ api, drafts, edit, focus, update, motion, saved, persona, choose
     <View style={s.lists}>
     <ToolBar open={openTools} />
     {failed && <Notice text="Couldn’t refresh everything. Pull down to try again." />}
-    <View style={s.section}>
+    <Rise index={2} style={s.section}>
       <Text accessibilityRole="header" style={s.sectionTitle}>Conversations</Text>
       <View style={s.panel}>
         {latest.map((p, i) => {
@@ -535,8 +538,8 @@ function Home({ api, drafts, edit, focus, update, motion, saved, persona, choose
           return <Pressable key={p} accessibilityRole="button" accessibilityLabel={'Open ' + names[p]}
             onPress={() => { choose(p); navigate('Chat') }}
             style={({ pressed }) => [s.entry, i > 0 && s.divider, pressed && { backgroundColor: c.accentSoft }]}>
-            {p === 'companion' ? <Image source={require('../../assets/companion-v2.png')} style={s.avatar} /> :
-              <PhotoIcon photo="coach" name="briefcase" />}
+            {p === 'companion' ? <Image source={logoFrames[4]} style={s.avatar} /> :
+              <Icon3D name="coach" />}
             <View style={s.details}>
               <View style={s.between}>
                 <Text style={s.entryTitle}>{names[p]}</Text>
@@ -549,7 +552,7 @@ function Home({ api, drafts, edit, focus, update, motion, saved, persona, choose
           </Pressable>
         })}
       </View>
-    </View>
+    </Rise>
     <HabitCard api={api} revision={revision} motion={motion} showTitles={showPreviews} open={() => navigate('Progress')} />
     <MoodCard api={api} revision={revision} open={() => navigate('Mood')} />
     {goals && <View>
@@ -557,24 +560,24 @@ function Home({ api, drafts, edit, focus, update, motion, saved, persona, choose
         <Text accessibilityRole="header" style={s.sectionTitle}>Goals</Text>
         <Link label={goals.length ? 'See all (' + goals.length + ')' : 'Add a goal'} onPress={() => navigate('Goals')} />
       </View>
-      {goals.slice(0, 1).map(goal => <Pressable key={goal.id} accessibilityRole="button" accessibilityLabel="Open goal"
-        onPress={() => openGoal(goal)} style={({ pressed }) => [s.card, pressed && { opacity: .7 }]}>
+      {goals.slice(0, 1).map(goal => <Tilt max={5} key={goal.id} accessibilityRole="button" accessibilityLabel="Open goal"
+        onPress={() => openGoal(goal)} style={s.card}>
         <Text numberOfLines={1} style={s.entryTitle}>{showPreviews ? goal.title : 'Goal'}</Text>
         <GoalProgress goal={goal} />
-      </Pressable>)}
+      </Tilt>)}
     </View>}
-    <View style={s.section}>
+    <Rise index={6} style={s.section}>
       <Text accessibilityRole="header" style={s.sectionTitle}>Memory</Text>
-      <Pressable accessibilityRole="button" onPress={() => navigate('Memory')}
-        style={({ pressed }) => [s.panel, s.entry, pressed && { opacity: .7 }]}>
-        <PhotoIcon photo="memory" name="bookmark" />
+      <Tilt max={5} accessibilityRole="button" onPress={() => navigate('Memory')}
+        style={[s.panel, s.entry]}>
+        <Icon3D name="memory" />
         <View style={s.details}>
           <Text style={s.entryTitle}>{showPreviews && drafts.memory ? 'Continue note' : notes?.length ? notes.length + (notes.length === 1 ? ' saved note' : ' saved notes') : 'Saved notes'}</Text>
           <Text numberOfLines={1} style={s.preview}>{preview(showPreviews, drafts.memory, notes?.[0]?.text, 'Keep details for later')}</Text>
         </View>
         <Feather name="chevron-right" size={17} color={c.muted} />
-      </Pressable>
-    </View>
+      </Tilt>
+    </Rise>
     </View>
   </ScrollView>
 }
@@ -647,10 +650,10 @@ const s = { ...ui, ...StyleSheet.create({
   lists: { paddingHorizontal: 16, gap: 24 },
   section: { gap: 8 },
   sectionTitle: { fontSize: type.body, letterSpacing: -.25, fontWeight: '700', color: c.ink },
-  panel: { borderRadius: 24, overflow: 'hidden', backgroundColor: c.surface },
+  panel: { borderRadius: 24, overflow: 'hidden', backgroundColor: c.surface, boxShadow: raised },
   entry: { flexDirection: 'row', paddingVertical: 16, paddingHorizontal: 16, gap: 12, alignItems: 'center' },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border },
-  avatar: { width: 44, height: 44, borderRadius: 15, justifyContent: 'center', alignItems: 'center' },
+  avatar: { width: 48, height: 48 },
   details: { flex: 1, gap: 4 },
   entryTitle: { flexShrink: 1, fontSize: type.body, color: c.ink, fontWeight: '600', letterSpacing: -.25 },
   preview: { fontSize: type.caption, color: c.muted },

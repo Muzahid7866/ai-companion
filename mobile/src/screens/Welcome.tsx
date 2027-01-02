@@ -10,8 +10,8 @@ import type { Mode } from '../services/session'
 import { confirmError, emailError, passwordError, passwordHint } from '../services/validation'
 import { colors, space, type } from '../theme/tokens'
 import { useBack } from '../hooks/useBack'
+import { Logo3D, Tilt, useMotion } from '../components/Motion'
 
-const logo = require('../../assets/companion-v2.png')
 const landscape = require('../../assets/alpine.png')
 const gradient = require('../../assets/button-gradient.png')
 
@@ -41,12 +41,12 @@ function Field({ label, icon, error, hint, right, ...input }: TextInputProps & {
 }
 
 function Submit({ label, busy, onPress }: { label: string; busy: boolean; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={busy} onPress={onPress}
-    accessibilityState={{ disabled: busy, busy }} style={({ pressed }) => ({ opacity: pressed || busy ? 0.75 : 1 })}>
+  return <Tilt max={6} rest={busy ? .75 : 1} accessibilityRole="button" accessibilityLabel={label} disabled={busy} onPress={onPress}
+    accessibilityState={{ disabled: busy, busy }}>
     <ImageBackground source={gradient} resizeMode="cover" style={s.submit} imageStyle={s.submitImage}>
       {busy ? <ActivityIndicator color={colors.white} /> : <Text style={s.submitText}>{label}</Text>}
     </ImageBackground>
-  </Pressable>
+  </Tilt>
 }
 
 function Form({ account, mode, change }: { account: Account; mode: Mode; change: (mode: Mode) => void }) {
@@ -103,30 +103,32 @@ function Form({ account, mode, change }: { account: Account; mode: Mode; change:
 let introduced = false
 
 function Intro({ done }: { done: () => void }) {
+  const motion = useMotion()
   const mark = useRef(new Animated.Value(0)).current
   const name = useRef(new Animated.Value(0)).current
   const cover = useRef(new Animated.Value(1)).current
   const finish = useRef(done)
+  const playing = useRef<Animated.CompositeAnimation>(undefined)
   useEffect(() => {
     let active = true
-    let motion: Animated.CompositeAnimation | undefined
-    void AccessibilityInfo.isReduceMotionEnabled().catch(() => false).then(reduced => {
-      if (!active) return
-      if (reduced) { finish.current(); return }
-      motion = Animated.sequence([
-        Animated.spring(mark, { toValue: 1, speed: 14, bounciness: 7, useNativeDriver: true }),
-        Animated.timing(name, { toValue: 1, duration: 250, useNativeDriver: true }),
-        Animated.timing(cover, { toValue: 0, delay: 200, duration: 250, useNativeDriver: true }),
-      ])
-      motion.start(({ finished }) => { if (finished) finish.current() })
-    })
-    return () => { active = false; motion?.stop() }
+    void AccessibilityInfo.isReduceMotionEnabled().catch(() => true).then(reduced => { if (active && reduced) finish.current() })
+    return () => { active = false; playing.current?.stop() }
   }, [])
+  // Starts with the logo's turn, once its frames are ready.
+  function play() {
+    playing.current = Animated.sequence([
+      Animated.spring(mark, { toValue: 1, speed: 6, bounciness: 9, useNativeDriver: true }),
+      Animated.timing(name, { toValue: 1, duration: 300, useNativeDriver: true }),
+      Animated.timing(cover, { toValue: 0, delay: 350, duration: 300, useNativeDriver: true }),
+    ])
+    playing.current.start(({ finished }) => { if (finished) finish.current() })
+  }
   return <Animated.View style={[StyleSheet.absoluteFill, s.intro, { opacity: cover }]}>
-    <Animated.Image source={logo} style={[s.introLogo, {
-      opacity: mark, transform: [{ scale: mark.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }],
-    }]} />
-    <Animated.Text style={[s.introName, { opacity: name }]}>Companion</Animated.Text>
+    {motion && <Animated.View style={{ opacity: mark.interpolate({ inputRange: [0, .4], outputRange: [0, 1], extrapolate: 'clamp' }),
+      transform: [{ scale: mark.interpolate({ inputRange: [0, 1], outputRange: [.35, 1] }) }] }}>
+      <Logo3D size={240} spin onReady={play} />
+    </Animated.View>}
+    <Animated.Text style={[s.introName, { opacity: name, transform: [{ translateY: name.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }]}>Companion</Animated.Text>
   </Animated.View>
 }
 
@@ -168,10 +170,10 @@ export function Welcome({ account, typing }: { account: Account; typing: boolean
             disabled={account.busy} onPress={() => change('login')} style={s.back}>
             <Feather name="arrow-left" size={22} color={colors.white} />
           </Pressable>}
-          <Image source={logo} style={s.mark} accessible={false} />
           <Text numberOfLines={1} adjustsFontSizeToFit style={s.brand}>Companion</Text>
           {account.fixture && <Text style={s.stage}>Demo · Fictional data</Text>}
         </View>
+        {!typing && !intro && <View pointerEvents="none" style={s.float}><Logo3D size={148} /></View>}
         {!typing && <Animated.View style={slide}>
           <Text accessibilityRole="header" style={s.heading}>{registering ? 'Create your account' : 'Welcome back'}</Text>
           <Text style={s.subtitle}>{registering ? 'A calm place to talk, plan and remember.' : 'Pick up right where you left off.'}</Text>
@@ -195,7 +197,7 @@ const s = StyleSheet.create({
   landscape: { width: '100%', height: '100%' },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
   back: { width: 48, height: 48, marginLeft: -14, marginRight: -8, alignItems: 'center', justifyContent: 'center' },
-  mark: { width: 36, height: 36, borderRadius: 11 },
+  float: { position: 'absolute', right: 20, top: 40 },
   brand: { flex: 1, fontSize: type.heading, fontWeight: '700', letterSpacing: -.5, color: colors.white },
   stage: { flexShrink: 1, fontSize: type.caption, fontWeight: '600', color: colors.white, backgroundColor: 'rgba(13,19,41,.72)',
     paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, overflow: 'hidden' },
@@ -222,6 +224,5 @@ const s = StyleSheet.create({
   switchText: { color: colors.muted, fontSize: type.body },
   switchLink: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 },
   intro: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.navy },
-  introLogo: { width: 168, height: 168 },
   introName: { fontSize: 32, fontWeight: '800', letterSpacing: -.8, color: colors.white },
 })

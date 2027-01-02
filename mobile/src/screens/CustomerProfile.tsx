@@ -1,3 +1,4 @@
+import { Icon3D } from '../components/Motion'
 import React, { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -139,7 +140,7 @@ export function CustomerProfile({ account, openAdmin }: { account: Account; open
       {updated && <Text accessibilityLiveRegion="polite" style={s.hint}>Changes saved</Text>}
       <Action label="Edit profile" secondary onPress={() => { setUpdated(false); setEditing(true) }} />
       {person.role === 'admin' && <Pressable accessibilityRole="button" style={s.admin} onPress={openAdmin}>
-        <Feather name="users" size={21} color={c.white} />
+        <Icon3D name="meetings" size={40} />
         <Text style={[s.label, { flex: 1, color: c.white }]}>Admin · Customers</Text>
         <Feather name="chevron-right" size={20} color={c.white} />
       </Pressable>}

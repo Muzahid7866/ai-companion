@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react'
 import { BackHandler, Modal, StyleSheet, Text, View } from 'react-native'
-import Feather from '@expo/vector-icons/Feather'
 import { Action } from '../components/Action'
+import { Icon3D } from '../components/Motion'
 import { confirm, Link, Notice, ui } from '../components/ui'
 import type { AppLock } from '../hooks/useAppLock'
 import type { Account } from '../hooks/useSession'
@@ -13,7 +13,7 @@ export function Lock({ lock, account }: { lock: AppLock; account: Account }) {
   useEffect(() => { void unlock() }, [unlock])
   return <Modal visible animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={() => BackHandler.exitApp()}>
     <View style={s.page}>
-      <View style={s.icon}><Feather name="lock" size={30} color={c.accent} /></View>
+      <Icon3D name="lock" size={136} float />
       <Text accessibilityRole="header" style={ui.heading}>Companion is locked</Text>
       <Text style={[ui.body, s.center]}>Use your fingerprint, face or phone PIN to continue.</Text>
       <Notice text={lock.error || account.error} />
@@ -25,7 +25,6 @@ export function Lock({ lock, account }: { lock: AppLock; account: Account }) {
 }
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center', padding: space.lg, gap: 16 },
-  icon: { width: 72, height: 72, borderRadius: 24, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' },
   center: { textAlign: 'center' },
   wide: { alignSelf: 'stretch', marginTop: 8 },
 })

@@ -1,20 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Alert, Animated, AppState, ImageBackground, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
-import { Chips, Link, PhotoIcon, ui } from './ui'
+import { Chips, Link, ui } from './ui'
+import { Icon3D, Logo3D, Tilt } from './Motion'
 import { colors as c, type } from '../theme/tokens'
 import { clockText, freshFocus, timeLeft, toggleFocus, type Focus } from '../services/focus'
 import type { FocusSave } from '../hooks/useFocusSave'
 import type { DraftKey, Drafts, Change } from '../services/drafts'
 
 const prompts = [
-  { key: 'companion', photo: 'agenda', icon: 'sun', label: 'Plan my day', en: 'Help me plan my day. Ask about my priorities one at a time.',
+  { key: 'companion', icon: 'sun', label: 'Plan my day', en: 'Help me plan my day. Ask about my priorities one at a time.',
     hi: 'Mera din plan karne mein help karo. Meri priorities ek-ek karke poochho.' },
-  { key: 'coach', photo: 'coach', icon: 'briefcase', label: 'Practice an interview', en: 'Run a practice interview. Ask about the role first, then give me one question at a time.',
+  { key: 'coach', icon: 'coach', label: 'Practice an interview', en: 'Run a practice interview. Ask about the role first, then give me one question at a time.',
     hi: 'Mera mock interview lo. Pehle role poochho, phir ek baar mein ek sawaal poochho.' },
-  { key: 'coach', photo: 'kits', icon: 'target', label: 'Break down a goal', en: 'Help me turn a goal into three small steps. Ask me what I want to achieve.',
+  { key: 'coach', icon: 'goals', label: 'Break down a goal', en: 'Help me turn a goal into three small steps. Ask me what I want to achieve.',
     hi: 'Mere goal ko teen chhote steps mein baanto. Pehle mujhse mera goal poochho.' },
-  { key: 'memory', photo: 'journal', icon: 'book-open', label: 'Daily journal', en: 'A small win today:\n\nWhat I learned:\n\nOne thing for tomorrow:',
+  { key: 'memory', icon: 'journal', label: 'Daily journal', en: 'A small win today:\n\nWhat I learned:\n\nOne thing for tomorrow:',
     hi: 'Aaj ki chhoti jeet:\n\nMaine kya seekha:\n\nKal ka ek kaam:' },
 ] as const
 
@@ -87,9 +88,12 @@ export function HomeTools({ greeting, date, focus, update, motion, saved, drafts
   return <View style={{ gap: 16 }}>
     <ImageBackground source={require('../../assets/alpine.png')} resizeMode="cover" style={s.hero} accessible={false}>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(6,14,41,.21)" }]} />
-      <View style={{ gap: 4 }}>
-        <Text style={s.caption}>{date}</Text>
-        <Text accessibilityRole="header" style={s.greeting}>{greeting}</Text>
+      <View style={s.welcome}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={s.caption}>{date}</Text>
+          <Text accessibilityRole="header" style={s.greeting}>{greeting}</Text>
+        </View>
+        <Logo3D size={116} />
       </View>
       <View style={s.glass}>
         <View style={s.timer}>
@@ -105,11 +109,11 @@ export function HomeTools({ greeting, date, focus, update, motion, saved, drafts
           <View>
             <Animated.View style={[s.halo, { opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0, .28] }),
               transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.35] }) }] }]} />
-            <Pressable accessibilityRole="button" accessibilityLabel={command} onPress={toggle}
-              style={({ pressed }) => [s.play, pressed && { opacity: .8 }]}>
+            <Tilt max={14} accessibilityRole="button" accessibilityLabel={command} onPress={toggle}
+              style={s.play}>
               <Feather name={running ? 'pause' : remaining ? 'play' : 'rotate-ccw'} color={c.navy} size={24}
                 style={!running && remaining ? { marginLeft: 4 } : undefined} />
-            </Pressable>
+            </Tilt>
           </View>
         </View>
         <View style={s.track} accessible accessibilityRole="progressbar" accessibilityLabel="Focus session"
@@ -120,13 +124,13 @@ export function HomeTools({ greeting, date, focus, update, motion, saved, drafts
       <View style={[s.actions, stacked && { flexDirection: 'column' }]}>
         <Pressable accessibilityRole="button" accessibilityLabel={'Voice note to ' + recipient} onPress={voice}
           style={({ pressed }) => [s.action, stacked && s.stacked, pressed && s.pressedGlass]}>
-          <Feather name="mic" size={20} color={c.white} />
+          <Icon3D name="voice" size={34} />
           <Text style={s.actionLabel}>Voice note</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: panel === 'prompts' }}
           onPress={() => setPanel(panel === 'prompts' ? undefined : 'prompts')}
           style={({ pressed }) => [s.action, stacked && s.stacked, (pressed || panel === 'prompts') && s.pressedGlass]}>
-          <Feather name="edit-3" size={20} color={c.white} />
+          <Icon3D name="journal" size={34} />
           <Text style={s.actionLabel}>Quick drafts</Text>
         </Pressable>
       </View>
@@ -150,7 +154,7 @@ export function HomeTools({ greeting, date, focus, update, motion, saved, drafts
       <Text style={ui.caption}>Edit before sending or saving. Nothing is sent automatically.</Text>
       {prompts.map(item => <Pressable key={item.label} accessibilityRole="button"
         onPress={() => usePrompt(item.key, item[language])} style={({ pressed }) => [s.option, pressed && s.pressed]}>
-        <PhotoIcon photo={item.photo} name={item.icon} />
+        <Icon3D name={item.icon} size={48} />
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={ui.label}>{item.label}</Text><Text style={ui.caption}>{destinations[item.key]}</Text>
         </View>
@@ -162,16 +166,18 @@ export function HomeTools({ greeting, date, focus, update, motion, saved, drafts
 
 const s = StyleSheet.create({
   // Continues the dark app header, so it runs edge to edge.
-  hero: { backgroundColor: c.navy, paddingHorizontal: 16, paddingTop: 24, paddingBottom: 24, gap: 40,
+  hero: { backgroundColor: c.navy, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 24, gap: 24,
     borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' },
   below: { marginHorizontal: 16 },
   caption: { fontSize: type.caption, color: c.white },
   greeting: { fontSize: type.heading, fontWeight: '700', letterSpacing: -.5, color: c.white },
+  welcome: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   glass: { padding: 16, gap: 16, borderRadius: 24, borderWidth: 1, borderColor: c.glassEdge, backgroundColor: c.photoShade },
   timer: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   time: { fontSize: type.display, fontWeight: '700', color: c.white, letterSpacing: -1.5, fontVariant: ['tabular-nums'] },
-  play: { width: 64, height: 64, borderRadius: 32, backgroundColor: c.white, alignItems: 'center', justifyContent: 'center' },
+  play: { width: 64, height: 64, borderRadius: 32, backgroundColor: c.white, alignItems: 'center', justifyContent: 'center',
+    borderBottomWidth: 4, borderBottomColor: c.onDark },
   halo: { ...StyleSheet.absoluteFill, borderRadius: 32, backgroundColor: c.white },
   track: { height: 4, borderRadius: 2, backgroundColor: c.glassEdge, overflow: 'hidden' },
   actions: { flexDirection: 'row', gap: 8 },

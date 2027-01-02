@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react'
-import { ActivityIndicator, Alert, Image, ImageBackground, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import React, { useEffect, useRef, useState } from 'react'
+import { ActivityIndicator, Alert, Animated, Easing, ImageBackground, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { Action } from '../components/Action'
-import { Chips, Header, Link, Notice, PhotoIcon, RowIcon, ui, useTask, type Icon } from '../components/ui'
+import { Chips, Header, Link, Notice, raised, ui, useTask } from '../components/ui'
 import { useBack } from '../hooks/useBack'
 import type { createApi } from '../services/api'
 import type { Goal, Persona } from '../types/contract'
@@ -12,19 +12,20 @@ import { breath, collect, compose, prompts, schedule, templates, timeBlocks, wor
 import { colors as c, type } from '../theme/tokens'
 import { photos, type Photo } from '../theme/photos'
 import { SectionCover } from '../components/SectionCover'
+import { Icon3D, Rise, Tilt, useMotion } from '../components/Motion'
 
 const tools = [
-  ['Agenda', 'calendar', 'agenda', 'Deadlines and next steps'],
-  ['Library', 'search', 'library', 'Search chats, goals and notes'],
-  ['Journal', 'book-open', 'journal', 'Reflection and gratitude'],
-  ['Focus plan', 'clock', 'focus', 'Fit sessions into your day'],
-  ['Breathe', 'wind', 'breathe', 'A timed breathing break'],
-  ['Goal kits', 'layers', 'kits', 'Start with a checklist'],
-  ['Prompts', 'message-circle', 'prompts', 'English and Hinglish drafts'],
-  ['Decisions', 'git-branch', 'decisions', 'Compare reasons for and against'],
-  ['Favorites', 'star', 'favorites', 'Pinned notes and starred chats'],
-  ['Meetings', 'users', 'meetings', 'Decisions and action items'],
-] as const satisfies readonly (readonly [string, Icon, Photo, string])[]
+  ['Agenda', 'agenda', 'Deadlines and next steps'],
+  ['Library', 'library', 'Search chats, goals and notes'],
+  ['Journal', 'journal', 'Reflection and gratitude'],
+  ['Focus plan', 'focus', 'Fit sessions into your day'],
+  ['Breathe', 'breathe', 'A timed breathing break'],
+  ['Goal kits', 'kits', 'Start with a checklist'],
+  ['Prompts', 'prompts', 'English and Hinglish drafts'],
+  ['Decisions', 'decisions', 'Compare reasons for and against'],
+  ['Favorites', 'favorites', 'Pinned notes and starred chats'],
+  ['Meetings', 'meetings', 'Decisions and action items'],
+] as const satisfies readonly (readonly [string, Photo, string])[]
 export type Tool = typeof tools[number][0]
 type Api = ReturnType<typeof createApi>
 type Open = (id: string) => void
@@ -36,12 +37,11 @@ export function ToolBar({ open }: { open: (tool?: Tool) => void }) {
       <Text accessibilityRole="header" style={s.section}>Tools</Text>
       <Link label="View all" onPress={() => open()} />
     </View>
-    <View style={s.grid}>{tools.slice(0,4).map(([name,icon,photo]) =>
-      <Pressable key={name} accessibilityRole="button" onPress={() => open(name)}
-        style={({pressed}) => [s.shortcut, pressed && s.pressed]}>
-        <PhotoIcon photo={photo} name={icon} size={52} />
+    <View style={s.grid}>{tools.slice(0,4).map(([name,photo],i) =>
+      <Rise key={name} index={i} style={s.shortcut}><Tilt max={14} accessibilityRole="button" onPress={() => open(name)} style={s.shortcutCard}>
+        <Icon3D name={photo} size={56} />
         <Text style={s.caption}>{name}</Text>
-      </Pressable>)}</View>
+      </Tilt></Rise>)}</View>
   </View>
 }
 
@@ -58,14 +58,12 @@ export function Tools({ api, initial, back, goal, draft, start, journal }: {
   useBack(!!tool, close)
   return <ScrollView key={tool ?? 'all'} keyboardShouldPersistTaps="handled" contentContainerStyle={ui.page}>
     <Header title={tool ?? 'All tools'} back={tool ? close : back} />
-    {current && current[0] !== 'Breathe' && <SectionCover title={current[3]} icon={current[1]} photo={current[2]} />}
-    {!tool && <View style={s.grid}>{tools.map(([name,icon,photo,description]) =>
-      <Pressable accessibilityRole="button" key={name} onPress={() => select(name)}
-        style={({pressed}) => [s.tile,pressed && s.pressed]}>
-        <Image source={photos[photo]} resizeMode="cover" accessible={false} style={s.picture} />
-        <View style={s.tileIcon}><Feather name={icon} size={18} color={c.accent} /></View>
+    {current && current[0] !== 'Breathe' && <SectionCover title={current[2]} photo={current[1]} />}
+    {!tool && <View style={s.grid}>{tools.map(([name,photo,description],i) =>
+      <Rise key={name} index={i} style={s.tile}><Tilt max={12} accessibilityRole="button" onPress={() => select(name)} style={s.tileCard}>
+        <View style={s.stage}><Icon3D name={photo} size={92} /></View>
         <View style={s.tileText}><Text style={ui.label}>{name}</Text><Text style={ui.caption}>{description}</Text></View>
-      </Pressable>)}</View>}
+      </Tilt></Rise>)}</View>}
     {tool === 'Agenda' && <Agenda api={api} open={goal} />}
     {(tool === 'Library' || tool === 'Favorites') && <Library api={api} open={goal} favorites={tool === 'Favorites'} draft={draft} />}
     {tool === 'Goal kits' && <GoalKits api={api} open={goal} />}
@@ -240,7 +238,7 @@ function Prompts({draft}: {draft: Draft}) {
       const text = language === 'English' ? en : hi
       return <Pressable key={title} accessibilityRole="button" onPress={() => draft(key,text)}
         style={({pressed}) => [ui.card,pressed && s.pressed]}>
-        <View style={ui.row}><Text style={[ui.label,s.expand]}>{title}</Text><RowIcon name="arrow-up-right" /></View>
+        <View style={ui.row}><Text style={[ui.label,s.expand]}>{title}</Text><Feather name="arrow-up-right" size={20} color={c.accent} /></View>
         <Text style={ui.body}>{text}</Text>
       </Pressable>
     })}
@@ -267,12 +265,23 @@ function Breathe() {
     return () => clearInterval(timer)
   },[since,total])
   const running = since !== undefined
+  const motion = useMotion()
+  const bloom = useRef(new Animated.Value(0)).current
+  const open = running && phase.label === 'Breathe in'
+  useEffect(() => {
+    if (!motion) { bloom.setValue(0); return }
+    const move = Animated.timing(bloom,{toValue:open ? 1 : 0,duration:running ? Number(pace)*1000 : 600,
+      easing:Easing.inOut(Easing.sin),useNativeDriver:true})
+    move.start()
+    return () => move.stop()
+  },[open,running,motion,pace,bloom])
   const reset = () => {begin(undefined);tick(0)}
   return <>
     <ImageBackground source={photos.breathe} resizeMode="cover" accessible={false} style={s.scene}><View style={s.dark}>
-      <Feather name="wind" size={32} color={c.white} />
       <Text accessibilityLiveRegion="polite" style={s.phase}>{running || elapsed ? phase.label : 'Ready when you are'}</Text>
-      <View style={s.circle}><Text style={s.number}>{phase.left ? phase.count : '✓'}</Text></View>
+      <Animated.View style={[s.lotus,{transform:[{scale:bloom.interpolate({inputRange:[0,1],outputRange:[.78,1.12]})}]}]}>
+        <Icon3D name="breathe" size={190} float /></Animated.View>
+      <Text style={s.number}>{phase.left ? phase.count : '✓'}</Text>
       <Text style={s.white}>{phase.left} seconds left</Text>
     </View></ImageBackground>
     <View style={ui.card}>
@@ -314,11 +323,12 @@ const s = StyleSheet.create({
   stack: { gap:8 },
   section: { ...ui.label,fontWeight:'700',letterSpacing:-.25 },
   grid: { flexDirection:'row',flexWrap:'wrap',gap:8 },
-  tile: { flexGrow:1,flexBasis:'46%',minWidth:136,backgroundColor:c.surface,borderRadius:24,overflow:'hidden' },
-  picture: { width:'100%',height:96 },
-  tileIcon: { marginTop:-20,marginLeft:16,width:40,height:40,borderRadius:14,backgroundColor:c.surface,alignItems:'center',justifyContent:'center' },
+  tile: { flexGrow:1,flexBasis:'46%',minWidth:136 },
+  tileCard: { flex:1,backgroundColor:c.surface,borderRadius:24,boxShadow:raised },
+  stage: { margin:8,height:116,borderRadius:18,backgroundColor:c.accentSoft,alignItems:'center',justifyContent:'center' },
   tileText: { paddingHorizontal:16,paddingTop:4,paddingBottom:16,gap:4 },
-  shortcut: { flexGrow:1,flexBasis:64,backgroundColor:c.surface,borderRadius:18,paddingVertical:16,paddingHorizontal:4,alignItems:'center',gap:8 },
+  shortcut: { flexGrow:1,flexBasis:64 },
+  shortcutCard: { flex:1,boxShadow:raised,backgroundColor:c.surface,borderRadius:18,paddingVertical:16,paddingHorizontal:4,alignItems:'center',gap:8 },
   pressed: { backgroundColor:c.accentSoft },
   caption: { ...ui.caption,color:c.ink,fontWeight:'600',textAlign:'center' },
   expand: { flex:1,gap:4 },
@@ -330,7 +340,7 @@ const s = StyleSheet.create({
   scene: { backgroundColor:c.navy,borderRadius:28,overflow:'hidden' },
   dark: { backgroundColor:c.coverShade,alignItems:'center',padding:24,gap:16 },
   phase: { ...ui.heading,color:c.white,textAlign:'center' },
-  circle: { minHeight:124,minWidth:124,borderRadius:80,borderWidth:3,borderColor:c.onDark,backgroundColor:c.glass,alignItems:'center',justifyContent:'center' },
+  lotus: { height:190,justifyContent:'center' },
   number: { color:c.white,fontSize:type.display,fontWeight:'700' },
   white: { ...ui.body,color:c.white },
   summary: { backgroundColor:c.accentSoft,padding:16,borderRadius:18,gap:4 },

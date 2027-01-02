@@ -1,4 +1,5 @@
 import { SectionCover } from '../components/SectionCover'
+import { Icon3D, Rise, Tilt } from '../components/Motion'
 import React, { useEffect, useState } from 'react'
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
@@ -163,7 +164,7 @@ export function Goals({ api, ask, openId }: { api: Api; ask: (goal: Goal) => voi
   const shown = goals?.filter(item => item.status === status)
   return <ScrollView contentContainerStyle={ui.page} refreshControl={<RefreshControl refreshing={refreshing} colors={[c.accent]}
     enabled={!busy} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)) }} />}>
-    <SectionCover title="Goals" icon="target" photo="goals" detail={goals && goals.length
+    <SectionCover title="Goals" photo="goals" detail={goals && goals.length
       ? goals.filter(item => item.status === 'active').length + ' active · ' + goals.filter(item => item.status === 'done').length + ' completed'
       : undefined} />
     <Action label="New goal" disabled={!goals} onPress={() => setCreating(true)} />
@@ -172,18 +173,18 @@ export function Goals({ api, ask, openId }: { api: Api; ask: (goal: Goal) => voi
     {!!error && <Link label="Reload goals" disabled={busy} onPress={load} />}
     {!goals && busy && <ActivityIndicator color={c.accent} />}
     {shown && !shown.length && <View style={[ui.card, { alignItems: 'center', paddingVertical: 32 }]}>
-      <View style={ui.back}><Feather name={status === 'active' ? 'target' : status === 'done' ? 'check' : 'archive'} size={22} color={c.accent} /></View>
+      <Icon3D name={status === 'active' ? 'kits' : status === 'done' ? 'favorites' : 'library'} size={104} float />
       <Text style={ui.label}>{status === 'active' ? 'No active goals' : status === 'done' ? 'No completed goals' : 'No archived goals'}</Text>
       <Text style={[ui.body, { textAlign: 'center' }]}>{status === 'active' ? 'Pick one thing to work on and split it into small steps.'
       : status === 'done' ? 'Finished goals appear here.' : 'Archived goals appear here.'}</Text>
     </View>}
-    {shown?.map(item => <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={'Open goal ' + item.title}
-      onPress={() => setOpen(item.id)} style={({ pressed }) => [ui.card, pressed && { backgroundColor: c.accentSoft }]}>
+    {shown?.map((item, i) => <Rise key={item.id} index={i}><Tilt max={5} accessibilityRole="button" accessibilityLabel={'Open goal ' + item.title}
+      onPress={() => setOpen(item.id)} style={ui.card}>
       <View style={ui.row}>
         <Text numberOfLines={2} style={{ flex: 1, fontSize: type.body, fontWeight: '600', color: c.ink }}>{item.title}</Text>
         <Feather name="chevron-right" size={18} color={c.muted} />
       </View>
       <GoalProgress goal={item} />
-    </Pressable>)}
+    </Tilt></Rise>)}
   </ScrollView>
 }

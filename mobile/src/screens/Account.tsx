@@ -93,10 +93,10 @@ export function Profile({ account, previews, lock }: { account: Account; preview
   if (screen === 'security') return <Security api={account.api!} back={back} />
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.page, { justifyContent: 'flex-start', padding: 16 }]}>
     {deleting ? <DeleteForm account={account} back={toggle} /> : <>
-      <SectionCover title="Profile" icon="user" photo="profile" detail="Account, preferences and privacy" />
+      <SectionCover title="Profile" photo="profile" detail="Account, preferences and privacy" />
       <CustomerProfile account={account} openAdmin={() => setDirectory(true)} />
       <View style={[s.card, { paddingVertical: 4, gap: 0 }]}>
-        {([['replies', 'message-square', 'Replies and usage'], ['security', 'key', 'Password and devices']] as const).map(([id, icon, label]) =>
+        {([['replies', 'chat', 'Replies and usage'], ['security', 'key', 'Password and devices']] as const).map(([id, icon, label]) =>
           <Pressable key={id} accessibilityRole="button" disabled={account.busy} style={({ pressed }) => [s.identity, { minHeight: 60,
             paddingVertical: 8, opacity: pressed ? .55 : 1 }, id === 'security' && s.divider]}
             onPress={() => { account.resetError(); setScreen(id) }}>
@@ -107,7 +107,7 @@ export function Profile({ account, previews, lock }: { account: Account; preview
       </View>
       <View style={s.card}>
         <View style={s.identity}>
-          <RowIcon name="smartphone" />
+          <RowIcon name="phone" />
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={s.label}>Signed in on this device</Text>
             <Text style={s.hint}>Until {new Date(account.expiresAt!).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</Text>
@@ -130,7 +130,7 @@ export function Profile({ account, previews, lock }: { account: Account; preview
       <Reminder disabled={account.busy} />
       <View style={s.card}>
         <View style={s.identity}>
-          <RowIcon name={previews.enabled ? 'eye' : 'eye-off'} />
+          <RowIcon name="eye" />
           <Text style={[s.label, { flex: 1 }]}>Home previews</Text>
           <Switch accessibilityLabel="Home previews" value={previews.enabled}
             disabled={previews.busy || account.busy} onValueChange={previews.change}
@@ -158,7 +158,7 @@ export function Profile({ account, previews, lock }: { account: Account; preview
 
 const s = StyleSheet.create({
   page: { flexGrow: 1, justifyContent: 'center', padding: space.lg, gap: 16 },
-  identity: ui.row,
+  identity: { ...ui.row, gap: 12 },
   heading: ui.title,
   body: { fontSize: type.body, lineHeight: 24, color: colors.muted, marginBottom: 8 },
   divider: { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },

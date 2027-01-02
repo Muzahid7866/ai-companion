@@ -2,7 +2,7 @@
   "expo": {
     "name": "Companion",
     "slug": "companion-mobile",
-    "icon": "./assets/companion-v2.png",
+    "icon": "./assets/companion-3d.png",
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -10,7 +10,7 @@
       "package": "com.scolex.companion",
       "adaptiveIcon": {
         "backgroundColor": "#0D1329",
-        "foregroundImage": "./assets/companion-v2.png"
+        "foregroundImage": "./assets/companion-3d.png"
       }
     },
     "web": {

@@ -36,16 +36,16 @@ export function ReplySettings({ api, back }: Screen) {
     <Notice text={error} />
     {!value && (busy ? <ActivityIndicator color={c.accent} /> : <Link label="Reload" onPress={load} />)}
     {value && <View style={ui.card}>
-      <SettingLabel name="align-left" label="Reply length" />
+      <SettingLabel name="kits" label="Reply length" />
       <Chips label="Reply length" options={lengthOptions} value={value.replyLength} disabled={busy} onChange={replyLength => save({ replyLength })} />
       <SettingLabel name="globe" label="Reply language" />
       <Chips label="Reply language" options={languageOptions} value={value.replyLanguage} disabled={busy} onChange={replyLanguage => save({ replyLanguage })} />
-      <SettingLabel name="message-circle" label="Tone" />
+      <SettingLabel name="chat" label="Tone" />
       <Chips label="Tone" options={toneOptions} value={value.replyTone} disabled={busy} onChange={replyTone => save({ replyTone })} />
       <Text style={ui.caption}>Applies to your next message, in both chats. Voice replies are never longer than medium.</Text>
     </View>}
     {usage && <View style={ui.card}>
-      <SettingLabel name="bar-chart-2" label="Used today" />
+      <SettingLabel name="chart" label="Used today" />
       {([['AI replies', usage.chatCalls], ['Voice seconds', usage.voiceSeconds]] as const).map(([label, { used, limit }]) =>
         <View key={label} style={{ gap: 8 }}>
           <View style={ui.between}><Text style={ui.caption}>{label}</Text><Text style={ui.caption}>{used} of {limit}</Text></View>
@@ -102,7 +102,7 @@ export function Security({ api, back }: Screen) {
     <Header title="Password and devices" back={back} />
     <PasswordForm api={api} changed={load} />
     <View style={ui.card}>
-      <SettingLabel name="smartphone" label="Signed-in devices" />
+      <SettingLabel name="phone" label="Signed-in devices" />
       <Text style={ui.caption}>Device names aren’t stored, so sign-ins are listed by time.</Text>
       <Notice text={error} />
       {!items && (busy ? <ActivityIndicator color={c.accent} /> : <Link label="Reload" onPress={load} />)}

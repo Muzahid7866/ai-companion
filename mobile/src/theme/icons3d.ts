@@ -1,0 +1,40 @@
+import type { ImageSourcePropType } from 'react-native'
+
+/** Our own 3D objects, rendered in Blender by scripts/art/icons.py. */
+export const icons3d = {
+  agenda: require('../../assets/icons3d/agenda.webp'),
+  library: require('../../assets/icons3d/library.webp'),
+  journal: require('../../assets/icons3d/journal.webp'),
+  focus: require('../../assets/icons3d/focus.webp'),
+  breathe: require('../../assets/icons3d/breathe.webp'),
+  kits: require('../../assets/icons3d/kits.webp'),
+  prompts: require('../../assets/icons3d/prompts.webp'),
+  decisions: require('../../assets/icons3d/decisions.webp'),
+  favorites: require('../../assets/icons3d/favorites.webp'),
+  meetings: require('../../assets/icons3d/meetings.webp'),
+  goals: require('../../assets/icons3d/goals.webp'),
+  memory: require('../../assets/icons3d/memory.webp'),
+  habits: require('../../assets/icons3d/habits.webp'),
+  mood: require('../../assets/icons3d/mood.webp'),
+  voice: require('../../assets/icons3d/voice.webp'),
+  coach: require('../../assets/icons3d/coach.webp'),
+  profile: require('../../assets/icons3d/profile.webp'),
+  home: require('../../assets/icons3d/home.webp'),
+  chat: require('../../assets/icons3d/chat.webp'),
+  lock: require('../../assets/icons3d/lock.webp'),
+  bell: require('../../assets/icons3d/bell.webp'),
+  sun: require('../../assets/icons3d/sun.webp'),
+  shield: require('../../assets/icons3d/shield.webp'),
+  key: require('../../assets/icons3d/key.webp'),
+  phone: require('../../assets/icons3d/phone.webp'),
+  eye: require('../../assets/icons3d/eye.webp'),
+  globe: require('../../assets/icons3d/globe.webp'),
+  chart: require('../../assets/icons3d/chart.webp'),
+  mood1: require('../../assets/icons3d/mood1.webp'),
+  mood2: require('../../assets/icons3d/mood2.webp'),
+  mood3: require('../../assets/icons3d/mood3.webp'),
+  mood4: require('../../assets/icons3d/mood4.webp'),
+  mood5: require('../../assets/icons3d/mood5.webp'),
+} satisfies Record<string, ImageSourcePropType>
+
+export type Object3D = keyof typeof icons3d

@@ -1,5 +1,6 @@
 ﻿import React from 'react'
-import { ActivityIndicator, Pressable, Text, StyleSheet } from 'react-native'
+import { ActivityIndicator, Text, StyleSheet } from 'react-native'
+import { Tilt } from './Motion'
 import { colors, type } from '../theme/tokens'
 
 type Props = {
@@ -14,17 +15,17 @@ type Props = {
 export function Action({ label, onPress, secondary, danger, disabled, loading }: Props) {
   const inactive = !!(disabled || loading)
   const color = secondary ? colors.accent : colors.white
-  return <Pressable accessibilityRole="button" accessibilityLabel={label}
+  return <Tilt max={6} rest={inactive ? .7 : 1} accessibilityRole="button" accessibilityLabel={label}
     accessibilityState={{ disabled: inactive, busy: loading }} disabled={inactive} onPress={onPress}
-    style={({ pressed }) => [s.button, secondary && s.secondary, danger && s.danger,
-      { opacity: pressed || inactive ? 0.7 : 1 }]}>
+    style={[s.button, secondary && s.secondary, danger && s.danger]}>
     {loading ? <ActivityIndicator color={color} /> : <Text style={[s.label, { color }]}>{label}</Text>}
-  </Pressable>
+  </Tilt>
 }
 const s = StyleSheet.create({
   button: { minHeight: 50, alignItems: 'center', justifyContent: 'center', padding: 16,
-    borderRadius: 14, backgroundColor: colors.accent },
-  secondary: { backgroundColor: colors.accentSoft },
-  danger: { backgroundColor: colors.danger },
+    borderRadius: 14, backgroundColor: colors.accent,
+    borderBottomWidth: 4, borderBottomColor: colors.accentEdge },
+  secondary: { backgroundColor: colors.accentSoft, borderBottomColor: colors.softEdge },
+  danger: { backgroundColor: colors.danger, borderBottomColor: colors.dangerEdge },
   label: { fontWeight: '600', fontSize: type.body },
 })

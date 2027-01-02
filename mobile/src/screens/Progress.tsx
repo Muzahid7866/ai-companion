@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { photos } from '../theme/photos'
+import { Icon3D, Rise } from '../components/Motion'
 import { ActivityIndicator, Animated, ImageBackground, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { ActivityWeek } from '../components/ActivityWeek'
 import { Action } from '../components/Action'
-import { Chips, confirm, Header, Link, Menu, Notice, ui, useTask, PhotoIcon } from '../components/ui'
+import { Chips, confirm, Header, Link, Menu, Notice, ui, useTask } from '../components/ui'
 import { useBack } from '../hooks/useBack'
 import { ApiError, type createApi } from '../services/api'
 import { days, doneToday, habitError, headline, icons, picture, reviewRows, starters } from '../services/habits'
@@ -90,10 +91,10 @@ export function HabitCard({ api, open, revision, motion, showTitles }: {
   if (missing) return null
   const done = items?.filter(doneToday).length ?? 0
   const all = !!items?.length && done === items.length
-  return <View style={[ui.card, { paddingVertical: 12, paddingHorizontal: 16, gap: 8 }]}>
+  return <Rise index={3} style={[ui.card, { paddingVertical: 12, paddingHorizontal: 16, gap: 8 }]}>
     <View style={ui.between}>
       <View style={[ui.row, { gap: 12, flexShrink: 1 }]}>
-        <PhotoIcon photo="habits" name="repeat" />
+        <Icon3D name="habits" />
         <Text style={[s.title, { flexShrink: 1 }]}>{all ? 'All habits done' : 'Today’s habits'}</Text>
       </View>
       {!!items?.length && <View style={[s.badge, all && { backgroundColor: c.doneSoft }]}>
@@ -115,7 +116,7 @@ export function HabitCard({ api, open, revision, motion, showTitles }: {
       <Text style={[ui.bold, { flexShrink: 1 }]}>{items.length > 4 ? 'All habits (' + items.length + ') & progress' : items.length ? 'View weekly progress' : 'Start a habit'}</Text>
     </Pressable>}
     {!!error && <View style={ui.between}><Notice text={error} /><Link label="Reload" onPress={reload} /></View>}
-  </View>
+  </Rise>
 }
 
 function HabitForm({ habit, busy, save, close }: {
@@ -161,11 +162,11 @@ export function Progress({ api, back, motion }: { api: Api; back: () => void; mo
     {missing && <Text style={ui.body}>This server does not support habits yet.</Text>}
     {review && review.to === day && <ImageBackground source={photos.habits} resizeMode="cover" accessible={false} style={s.hero}>
       <View style={s.shade}>
-        <View style={s.kicker}>
-          <Feather name="trending-up" color={c.onDark} size={16} />
+        <View style={{ flex: 1, gap: 8 }}>
           <Text style={s.eyebrow}>LAST 7 DAYS</Text>
+          <Text style={s.heroText}>{headline(review)}</Text>
         </View>
-        <Text style={s.heroText}>{headline(review)}</Text>
+        <Icon3D name="habits" size={96} float />
       </View>
     </ImageBackground>}
     {failed && <View style={ui.card}>
@@ -245,9 +246,8 @@ const s = StyleSheet.create({
   starter: { backgroundColor: c.accentSoft, borderRadius: 14, paddingHorizontal: 12 },
   dot: { width: 14, height: 14, borderRadius: 7, backgroundColor: c.border },
   hero: { backgroundColor: c.navy, borderRadius: 24, overflow: 'hidden' },
-  shade: { backgroundColor: c.coverShade, minHeight: 132, padding: 16, gap: 8, justifyContent: 'flex-end' },
+  shade: { backgroundColor: c.coverShade, minHeight: 132, padding: 16, gap: 16, flexDirection: 'row', alignItems: 'center' },
   heroText: { fontSize: type.heading, lineHeight: 27, fontWeight: '700', letterSpacing: -.4, color: c.white },
-  kicker: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   eyebrow: { fontSize: type.caption, letterSpacing: 1.3, color: c.onDark, fontWeight: '700' },
   badge: { backgroundColor: c.accentSoft, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 12 },
   count: { color: c.accent, fontSize: type.caption, fontWeight: '700', fontVariant: ['tabular-nums'] },

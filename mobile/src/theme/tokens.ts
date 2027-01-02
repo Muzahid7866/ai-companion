@@ -6,6 +6,8 @@ export const colors = {
   sunken: '#E6E8F1',
   // Green means done, nothing else.
   done: '#23877A', doneSoft: '#D9F4EF', doneInk: '#166356',
+  // The lower edge that makes buttons look raised.
+  accentEdge: '#2C2E94', softEdge: '#CDD1F7', dangerEdge: '#7F1F2D',
   // On the dark top section.
   glass: 'rgba(255,255,255,.09)', glassPressed: 'rgba(255,255,255,.2)', glassEdge: 'rgba(255,255,255,.18)', onDark: '#C9D0EA',
   // Over the mountain photo, so white text stays readable.

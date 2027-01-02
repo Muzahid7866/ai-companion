@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import { SectionCover } from '../components/SectionCover'
+import { Icon3D, Rise, Tilt } from '../components/Motion'
+import type { Object3D } from '../theme/icons3d'
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { Action } from '../components/Action'
-import { confirm, Header, Link, Notice, ui, useTask, PhotoIcon } from '../components/ui'
+import { confirm, Header, Link, Notice, ui, useTask } from '../components/ui'
 import { useBack } from '../hooks/useBack'
 import type { createApi } from '../services/api'
 import { dayDate, dayName, faces, localDay, recentDays, shiftDay } from '../services/moods'
@@ -11,16 +13,17 @@ import type { Mood as Entry, MoodSummary } from '../types/contract'
 import { colors as c, type } from '../theme/tokens'
 
 type Api = ReturnType<typeof createApi>
+const face3d = (mood: number) => `mood${mood}` as Object3D
 const colorsByMood = ['#D9808C', '#E8AE7C', '#A9B3C9', '#7FC8BB', '#4EA999']
 
 export function Faces({ value, onChange, disabled }: { value?: number; onChange: (mood: number) => void; disabled?: boolean }) {
   return <View accessibilityRole="radiogroup" accessibilityLabel="Mood" style={s.faces}>
-    {faces.map(face => <Pressable key={face.mood} accessibilityRole="radio" accessibilityLabel={face.label}
+    {faces.map(face => <Tilt max={16} rest={disabled ? .5 : 1} key={face.mood} accessibilityRole="radio" accessibilityLabel={face.label}
       accessibilityState={{ checked: value === face.mood, disabled }} disabled={disabled} onPress={() => onChange(face.mood)}
-      style={[s.face, value === face.mood && s.chosen, disabled && { opacity: .5 }]}>
-      <Text style={{ fontSize: 25 }}>{face.icon}</Text>
+      style={[s.face, value === face.mood && s.chosen]}>
+      <Icon3D name={face3d(face.mood)} size={44} float={value === face.mood} />
       <Text style={[s.faceText, value === face.mood && { color: c.accent, fontWeight: '700' }]}>{face.label}</Text>
-    </Pressable>)}
+    </Tilt>)}
   </View>
 }
 
@@ -56,10 +59,10 @@ export function MoodCard({ api, open, revision }: { api: Api; open: () => void; 
     })
     return () => { active = false }
   }, [api, revision])
-  return <View style={[ui.card, { paddingVertical: 8, gap: 4 }]}>
+  return <Rise index={4} style={[ui.card, { paddingVertical: 8, gap: 4 }]}>
     <View style={ui.between}>
       <View style={[ui.row, { gap: 12, flexShrink: 1 }]}>
-        <PhotoIcon photo="mood" name="smile" />
+        <Icon3D name="mood" />
         <Text style={[s.cardTitle, { flexShrink: 1 }]}>{current ? 'Today’s mood' : 'How are you feeling?'}</Text>
       </View>
       <Link label={current ? 'Note & history' : 'History'} onPress={open} />
@@ -73,7 +76,7 @@ export function MoodCard({ api, open, revision }: { api: Api; open: () => void; 
       })} />
     {!!support && <Support text={support} close={() => setSupport('')} />}
     {!!error && <Notice text="Couldn’t load or save your check-in. Pull down to try again." />}
-  </View>
+  </Rise>
 }
 
 export function Mood({ api, back }: { api: Api; back: () => void }) {
@@ -123,7 +126,7 @@ export function Mood({ api, back }: { api: Api; back: () => void }) {
   const highest = Math.max(1, ...(summary?.counts30 ?? []))
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ui.page}>
     <Header title="Mood" back={leave} disabled={busy} />
-    {!support && <SectionCover title="How was your day?" detail="A face is enough. A note is optional." icon="smile" photo="mood" />}
+    {!support && <SectionCover title="How was your day?" detail="A face is enough. A note is optional." photo="mood" />}
     {!!support && <Support text={support} close={() => setSupport('')} />}
     {moods && <>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.strip}
@@ -134,7 +137,7 @@ export function Mood({ api, back }: { api: Api; back: () => void }) {
           style={[s.day, item.day === day && s.chosen]}>
           <Text style={s.faceText}>{dayDate(item.day).toLocaleDateString(undefined, { weekday: 'short' })}</Text>
           <Text style={[ui.label, item.day === day && ui.bold]}>{Number(item.day.slice(-2))}</Text>
-          <Text style={{ fontSize: 20 }}>{faces.find(f => f.mood === item.entry?.mood)?.icon ?? '·'}</Text>
+          {item.entry ? <Icon3D name={face3d(item.entry.mood)} size={26} /> : <Text style={{ fontSize: 20 }}>·</Text>}
         </Pressable>)}
       </ScrollView>
       <View style={ui.card}>
@@ -185,7 +188,7 @@ export function Mood({ api, back }: { api: Api; back: () => void }) {
     </View>}
     {moods?.filter(item => item.note).map(item => <View key={item.day} style={ui.card}>
       <View style={ui.row}>
-        <Text style={{ fontSize: 22 }}>{faces[item.mood - 1].icon}</Text>
+        <Icon3D name={face3d(item.mood)} size={32} />
         <Text style={ui.label}>{dayName(item.day, today)}</Text>
       </View>
       <Text selectable style={ui.text}>{item.note}</Text>

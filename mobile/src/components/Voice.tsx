@@ -1,5 +1,6 @@
 ﻿import React, { useEffect, useRef, useState } from 'react'
 import { SectionCover } from './SectionCover'
+import { Icon3D } from './Motion'
 import { Alert, AppState, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { clockText, playbackPosition } from '../services/playback'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -208,7 +209,7 @@ export function Voice({ send, agree, fixture, note, goal, close, recipient }: Pr
   return <Modal visible animationType="slide" onRequestClose={leave}>
     <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
     <ScrollView contentContainerStyle={s.page}>
-    <SectionCover title="Voice note" icon="mic" photo="voice" />
+    <SectionCover title="Voice note" photo="voice" />
     <View style={s.recipient}>
       <Feather name="send" color={c.accent} size={17} />
       <Text style={s.label}>To {recipient}</Text>
@@ -227,8 +228,7 @@ export function Voice({ send, agree, fixture, note, goal, close, recipient }: Pr
       {goal && <Text numberOfLines={2} style={s.body}>Attached goal · {goal}</Text>}
       <View style={s.recorder}>
         <View style={[s.symbol, phase === 'recording' && { backgroundColor: c.dangerSoft }]}>
-          <Feather name={phase === 'ready' ? 'check' : 'mic'} size={34}
-            color={phase === 'recording' ? c.danger : c.accent} />
+          {phase === 'ready' ? <Feather name="check" size={44} color={c.accent} /> : <Icon3D name="voice" size={92} float={phase === 'recording'} />}
         </View>
         {phase === 'recording' && <Text style={s.timer}>00:{String(seconds).padStart(2, '0')}</Text>}
         <Text style={s.label}>{phase === 'recording' ? 'Recording' : phase === 'starting' ? 'Preparing microphone' :
@@ -266,7 +266,7 @@ const s = StyleSheet.create({
   skip: { width: 46, minHeight: 48, justifyContent: 'center', alignItems: 'center', gap: 4 },
   recipient: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   recorder: { alignItems: 'center', gap: 16, paddingVertical: 16 },
-  symbol: { width: 84, height: 84, borderRadius: 42, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  symbol: { width: 124, height: 124, borderRadius: 62, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' },
   timer: { color: c.ink, fontVariant: ['tabular-nums'], fontSize: type.display, fontWeight: '600' },
   track: { backgroundColor: c.accentSoft, borderRadius: 3, overflow: 'hidden' },
   page: { padding: 16, gap: 16 },

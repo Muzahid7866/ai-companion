@@ -1,9 +1,10 @@
 import React, { useRef, useState } from 'react'
-import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { ApiError } from '../services/api'
 import { colors as c, space, type } from '../theme/tokens'
-import { photos, type Photo } from '../theme/photos'
+import type { Object3D } from '../theme/icons3d'
+import { Icon3D } from './Motion'
 
 export function explain(e: unknown) {
   if (e instanceof ApiError) {
@@ -60,20 +61,12 @@ export function confirm(title: string, body: string, action: () => void, label =
 
 export type Icon = React.ComponentProps<typeof Feather>['name']
 
-export function RowIcon({ name }: { name: Icon }) {
-  return <View style={ui.iconBox}><Feather name={name} size={18} color={c.accent} /></View>
+export function RowIcon({ name }: { name: Object3D }) {
+  return <Icon3D name={name} size={40} />
 }
 
-/** A feature's photo with its icon as a small badge. The text beside it says what it is. */
-export function PhotoIcon({ photo, name, size = 44 }: { photo: Photo; name: Icon; size?: number }) {
-  return <View accessible={false} importantForAccessibility="no-hide-descendants" style={{ width: size, height: size }}>
-    <Image source={photos[photo]} resizeMode="cover" style={{ width: size, height: size, borderRadius: 14 }} />
-    <View style={ui.badge}><Feather name={name} size={12} color={c.accent} /></View>
-  </View>
-}
-
-export function SettingLabel({ name, label }: { name: Icon; label: string }) {
-  return <View style={[ui.row, { flexShrink: 1 }]}>
+export function SettingLabel({ name, label }: { name: Object3D; label: string }) {
+  return <View style={[ui.row, { flexShrink: 1, gap: 12 }]}>
     <RowIcon name={name} />
     <Text style={[ui.label, { flexShrink: 1 }]}>{label}</Text>
   </View>
@@ -128,11 +121,10 @@ export function Menu({ title, items, close }: { title: string; items: MenuItem[]
   </Modal>
 }
 
+// Lifts cards off the page.
+export const raised = '0 1px 2px rgba(22,28,72,.06), 0 10px 24px rgba(22,28,72,.09)'
+
 export const ui = StyleSheet.create({
-  iconBox: { width: 36, height: 36, borderRadius: 12, backgroundColor: c.accentSoft,
-    alignItems: 'center', justifyContent: 'center' },
-  badge: { position: 'absolute', right: -4, bottom: -4, width: 22, height: 22, borderRadius: 11, backgroundColor: c.surface,
-    alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   page: { padding: space.sm, gap: 16, paddingBottom: 32 },
@@ -142,7 +134,7 @@ export const ui = StyleSheet.create({
   body: { fontSize: type.body, lineHeight: 23, color: c.muted },
   caption: { fontSize: type.caption, color: c.muted, flexShrink: 1 },
   text: { color: c.ink, fontSize: type.body, lineHeight: 23 },
-  card: { backgroundColor: c.surface, padding: 16, gap: 12, borderRadius: 24 },
+  card: { backgroundColor: c.surface, padding: 16, gap: 12, borderRadius: 24, boxShadow: raised },
   input: { color: c.ink, backgroundColor: c.surface, minHeight: 50, borderWidth: 1, borderColor: c.border,
     padding: 12, borderRadius: 14, fontSize: type.body },
   link: { alignItems: 'center', justifyContent: 'center', minHeight: 46, paddingHorizontal: 4 },
