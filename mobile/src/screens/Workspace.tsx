@@ -2,7 +2,8 @@ import { SectionCover } from '../components/SectionCover'
 import { Icon3D, Rise, Tilt } from '../components/Motion'
 import { logoFrames } from '../theme/logo3d'
 import React, { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, Image, Keyboard, RefreshControl, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Alert, Image, Keyboard, RefreshControl, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native'
+import { Text, TextInput } from '../components/Text'
 import { colors as c, type } from '../theme/tokens'
 import { Chips, confirm, explain, Header, Link, Menu, Notice, ui, useTask, raised } from '../components/ui'
 import { GoalProgress, Goals } from './Goals'
@@ -649,13 +650,13 @@ const s = { ...ui, ...StyleSheet.create({
   home: { paddingBottom: 32, gap: 24 },
   lists: { paddingHorizontal: 16, gap: 24 },
   section: { gap: 8 },
-  sectionTitle: { fontSize: type.body, letterSpacing: -.25, fontWeight: '700', color: c.ink },
+  sectionTitle: { fontSize: type.body, letterSpacing: -.2, fontWeight: '700', color: c.ink },
   panel: { borderRadius: 24, overflow: 'hidden', backgroundColor: c.surface, boxShadow: raised },
   entry: { flexDirection: 'row', paddingVertical: 16, paddingHorizontal: 16, gap: 12, alignItems: 'center' },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border },
   avatar: { width: 48, height: 48 },
   details: { flex: 1, gap: 4 },
-  entryTitle: { flexShrink: 1, fontSize: type.body, color: c.ink, fontWeight: '600', letterSpacing: -.25 },
+  entryTitle: { flexShrink: 1, fontSize: type.body, color: c.ink, fontWeight: '600', letterSpacing: -.2 },
   preview: { fontSize: type.caption, color: c.muted },
   small: { fontSize: type.caption, color: c.muted },
   prompt: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, minHeight: 48, backgroundColor: c.accentSoft, borderRadius: 14 },

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, Animated, Easing, ImageBackground, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Alert, Animated, Easing, ImageBackground, Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Text, TextInput } from '../components/Text'
 import Feather from '@expo/vector-icons/Feather'
 import { Action } from '../components/Action'
 import { Chips, Header, Link, Notice, raised, ui, useTask } from '../components/ui'
@@ -321,7 +322,7 @@ function FocusPlan({start}: {start: (minutes: number) => void}) {
 
 const s = StyleSheet.create({
   stack: { gap:8 },
-  section: { ...ui.label,fontWeight:'700',letterSpacing:-.25 },
+  section: { ...ui.label,fontWeight:'700',letterSpacing: -.2 },
   grid: { flexDirection:'row',flexWrap:'wrap',gap:8 },
   tile: { flexGrow:1,flexBasis:'46%',minWidth:136 },
   tileCard: { flex:1,backgroundColor:c.surface,borderRadius:24,boxShadow:raised },

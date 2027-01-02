@@ -1,5 +1,6 @@
 ﻿import React from 'react'
-import { ActivityIndicator, Text, StyleSheet } from 'react-native'
+import { ActivityIndicator, StyleSheet } from 'react-native'
+import { Text } from './Text'
 import { Tilt } from './Motion'
 import { colors, type } from '../theme/tokens'
 

@@ -24,6 +24,7 @@
     "expo": "56.0.24",
     "expo-audio": "~56.0.13",
     "expo-file-system": "~56.0.11",
+    "expo-font": "~56.0.7",
     "expo-local-authentication": "~56.0.5",
     "expo-notifications": "~56.0.26",
     "expo-secure-store": "~56.0.4",

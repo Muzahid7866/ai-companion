@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Alert, Animated, AppState, ImageBackground, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { Alert, Animated, AppState, ImageBackground, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Text } from './Text'
 import Feather from '@expo/vector-icons/Feather'
 import { Chips, Link, ui } from './ui'
 import { Icon3D, Logo3D, Tilt } from './Motion'
@@ -87,7 +88,7 @@ export function HomeTools({ greeting, date, focus, update, motion, saved, drafts
   const toggle = () => { const time = Date.now(); setNow(time); update(toggleFocus(focus, time)) }
   return <View style={{ gap: 16 }}>
     <ImageBackground source={require('../../assets/alpine.png')} resizeMode="cover" style={s.hero} accessible={false}>
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(6,14,41,.21)" }]} />
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(17,27,46,.42)' }]} />
       <View style={s.welcome}>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={s.caption}>{date}</Text>
@@ -170,7 +171,7 @@ const s = StyleSheet.create({
     borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' },
   below: { marginHorizontal: 16 },
   caption: { fontSize: type.caption, color: c.white },
-  greeting: { fontSize: type.heading, fontWeight: '700', letterSpacing: -.5, color: c.white },
+  greeting: { fontSize: type.heading, fontWeight: '700', letterSpacing: -.2, color: c.white },
   welcome: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   glass: { padding: 16, gap: 16, borderRadius: 24, borderWidth: 1, borderColor: c.glassEdge, backgroundColor: c.photoShade },
   timer: { flexDirection: 'row', alignItems: 'center', gap: 16 },

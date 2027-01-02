@@ -1,7 +1,8 @@
 import { SectionCover } from '../components/SectionCover'
 import React, { useState } from 'react'
 import Feather from '@expo/vector-icons/Feather'
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native'
+import { Text, TextInput } from '../components/Text'
 import type { PreviewSetting } from '../hooks/usePreviews'
 import type { AppLock } from '../hooks/useAppLock'
 import { useReminder } from '../hooks/useReminder'
@@ -68,7 +69,7 @@ function Reminder({ disabled }: { disabled: boolean }) {
       <Text style={[s.label, { flex: 1 }]}>Daily reminder</Text>
       <Switch accessibilityLabel="Daily reminder" value={reminder.time !== null}
         disabled={reminder.busy || disabled} onValueChange={reminder.toggle}
-        trackColor={{ true: colors.accent, false: colors.border }} />
+        thumbColor={colors.white} trackColor={{ true: colors.accent, false: colors.faint }} />
     </View>
     {reminder.time !== null && <Chips label="Reminder time" options={reminderTimes} value={reminder.time}
       disabled={reminder.busy} onChange={reminder.change} />}
@@ -122,7 +123,7 @@ export function Profile({ account, previews, lock }: { account: Account; preview
           <Text style={[s.label, { flex: 1 }]}>App lock</Text>
           <Switch accessibilityLabel="App lock" value={lock.enabled}
             disabled={lock.busy || account.busy} onValueChange={next => void lock.change(next)}
-            trackColor={{ true: colors.accent, false: colors.border }} />
+            thumbColor={colors.white} trackColor={{ true: colors.accent, false: colors.faint }} />
         </View>
         <Text style={s.hint}>Ask for your fingerprint, face or phone PIN when you open the app or return after 30 seconds.</Text>
         <ErrorText text={lock.error} />
@@ -134,7 +135,7 @@ export function Profile({ account, previews, lock }: { account: Account; preview
           <Text style={[s.label, { flex: 1 }]}>Home previews</Text>
           <Switch accessibilityLabel="Home previews" value={previews.enabled}
             disabled={previews.busy || account.busy} onValueChange={previews.change}
-            trackColor={{ true: colors.accent, false: colors.border }} />
+            thumbColor={colors.white} trackColor={{ true: colors.accent, false: colors.faint }} />
         </View>
         <Text style={s.hint}>Show message, draft, note and goal text on Home for all accounts on this device.</Text>
         {!!previews.error && <Text accessibilityRole="alert" style={s.error}>{previews.error}</Text>}

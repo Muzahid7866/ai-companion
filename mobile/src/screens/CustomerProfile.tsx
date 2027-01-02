@@ -1,6 +1,7 @@
 import { Icon3D } from '../components/Motion'
 import React, { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Text, TextInput } from '../components/Text'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import Feather from '@expo/vector-icons/Feather'
 import { Action } from '../components/Action'
@@ -160,12 +161,12 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   avatar: { width: 54, height: 54, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: c.accentSoft },
   initials: { fontSize: type.heading, color: c.accent, fontWeight: '700' },
-  name: { fontSize: type.body, fontWeight: '700', color: c.ink, letterSpacing: -.4 },
+  name: { fontSize: type.body, fontWeight: '700', color: c.ink, letterSpacing: -.2 },
   hint: { color: c.muted, fontSize: type.caption, lineHeight: 20 },
   fields: { gap: 12, paddingTop: 16, borderTopColor: c.border, borderTopWidth: StyleSheet.hairlineWidth },
   label: { color: c.ink, fontSize: type.body, fontWeight: '600' },
   input: { minHeight: 52, paddingHorizontal: 16, borderRadius: 14, borderColor: c.border, borderWidth: 1, backgroundColor: c.surface, color: c.ink, fontSize: type.body },
   choice: { flex: 1, minHeight: 48, justifyContent: 'center', alignItems: 'center', backgroundColor: c.accentSoft, borderRadius: 14 },
-  heading: { color: c.ink, fontSize: type.heading, fontWeight: '700', letterSpacing: -1 },
+  heading: { color: c.ink, fontSize: type.heading, fontWeight: '700', letterSpacing: -.2 },
   admin: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, backgroundColor: c.navy, borderRadius: 15 },
 })

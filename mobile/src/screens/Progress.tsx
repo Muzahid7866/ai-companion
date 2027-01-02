@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { photos } from '../theme/photos'
 import { Icon3D, Rise } from '../components/Motion'
-import { ActivityIndicator, Animated, ImageBackground, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Animated, ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Text, TextInput } from '../components/Text'
 import Feather from '@expo/vector-icons/Feather'
 import { ActivityWeek } from '../components/ActivityWeek'
 import { Action } from '../components/Action'
@@ -237,7 +238,7 @@ export function Progress({ api, back, motion }: { api: Api; back: () => void; mo
 }
 
 const s = StyleSheet.create({
-  title: { fontSize: type.body, letterSpacing: -.4, fontWeight: '700', color: c.ink },
+  title: { fontSize: type.body, letterSpacing: -.2, fontWeight: '700', color: c.ink },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46 },
   picture: { fontSize: 22 },
   tickArea: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
@@ -247,7 +248,7 @@ const s = StyleSheet.create({
   dot: { width: 14, height: 14, borderRadius: 7, backgroundColor: c.border },
   hero: { backgroundColor: c.navy, borderRadius: 24, overflow: 'hidden' },
   shade: { backgroundColor: c.coverShade, minHeight: 132, padding: 16, gap: 16, flexDirection: 'row', alignItems: 'center' },
-  heroText: { fontSize: type.heading, lineHeight: 27, fontWeight: '700', letterSpacing: -.4, color: c.white },
+  heroText: { fontSize: type.heading, lineHeight: 27, fontWeight: '700', letterSpacing: -.2, color: c.white },
   eyebrow: { fontSize: type.caption, letterSpacing: 1.3, color: c.onDark, fontWeight: '700' },
   badge: { backgroundColor: c.accentSoft, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 12 },
   count: { color: c.accent, fontSize: type.caption, fontWeight: '700', fontVariant: ['tabular-nums'] },

@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react'
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Text } from './Text'
 import Feather from '@expo/vector-icons/Feather'
 import { ApiError } from '../services/api'
 import { colors as c, space, type } from '../theme/tokens'
@@ -122,14 +123,14 @@ export function Menu({ title, items, close }: { title: string; items: MenuItem[]
 }
 
 // Lifts cards off the page.
-export const raised = '0 1px 2px rgba(22,28,72,.06), 0 10px 24px rgba(22,28,72,.09)'
+export const raised = '0 1px 2px rgba(21,27,38,.06), 0 10px 24px rgba(21,27,38,.08)'
 
 export const ui = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   page: { padding: space.sm, gap: 16, paddingBottom: 32 },
-  title: { fontSize: type.heading, fontWeight: '700', color: c.ink, letterSpacing: -1 },
-  heading: { fontSize: type.heading, fontWeight: '700', color: c.ink, letterSpacing: -.5 },
+  title: { fontSize: type.heading, fontWeight: '700', color: c.ink, letterSpacing: -.2 },
+  heading: { fontSize: type.heading, fontWeight: '700', color: c.ink, letterSpacing: -.2 },
   label: { fontSize: type.body, fontWeight: '600', color: c.ink },
   body: { fontSize: type.body, lineHeight: 23, color: c.muted },
   caption: { fontSize: type.caption, color: c.muted, flexShrink: 1 },
@@ -145,7 +146,7 @@ export const ui = StyleSheet.create({
   chip: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, borderWidth: 1, borderColor: c.border,
     backgroundColor: c.surface, justifyContent: 'center' },
   chipText: { fontSize: type.caption, fontWeight: '600', color: c.accent },
-  shade: { flex: 1, backgroundColor: 'rgba(13,19,41,.45)', justifyContent: 'flex-end' },
+  shade: { flex: 1, backgroundColor: 'rgba(17,27,46,.5)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, paddingBottom: 40, maxHeight: '80%' },
   option: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 52, paddingHorizontal: 8, borderRadius: 12 },
   track: { height: 8, borderRadius: 4, backgroundColor: c.accentSoft, overflow: 'hidden' },

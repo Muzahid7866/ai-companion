@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import { ActivityIndicator, Alert, ScrollView, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Alert, ScrollView, View } from 'react-native'
+import { Text, TextInput } from '../components/Text'
 import { Directory } from 'expo-file-system'
 import { Action } from '../components/Action'
 import { SettingLabel, Chips, confirm, explain, Header, Link, Notice, ui, useTask } from '../components/ui'

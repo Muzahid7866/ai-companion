@@ -1,5 +1,6 @@
 ﻿import React, { useState } from 'react'
-import { Animated, ActivityIndicator, Easing, View, Text, StyleSheet, Pressable, StatusBar, useWindowDimensions } from 'react-native'
+import { Animated, ActivityIndicator, Easing, View, StyleSheet, Pressable, StatusBar, useWindowDimensions } from 'react-native'
+import { Text } from './src/components/Text'
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Image } from 'react-native'
 import { Icon3D, MotionProvider, useMotion } from './src/components/Motion'
@@ -142,7 +143,7 @@ const s = StyleSheet.create({
   container: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, gap: 12 },
   mark: { height: 42, width: 42 },
-  brand: { flex: 1, fontSize: type.heading, fontWeight: '700', color: colors.ink, letterSpacing: -.75 },
+  brand: { flex: 1, fontSize: type.heading, fontWeight: '700', color: colors.ink, letterSpacing: -.2 },
   stage: { fontSize: type.caption, fontWeight: '600', color: colors.muted, paddingHorizontal: 12,
     paddingVertical: 4, borderRadius: 20, borderWidth: 1, borderColor: colors.border },
   content: { flex: 1 },

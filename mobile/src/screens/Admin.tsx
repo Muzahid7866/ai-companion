@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import { ActivityIndicator, AppState, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, AppState, Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Text, TextInput } from '../components/Text'
 import Feather from '@expo/vector-icons/Feather'
 import { Action } from '../components/Action'
 import { useBack } from '../hooks/useBack'
@@ -119,9 +120,9 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   button: { minWidth: 44, minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   banner: { padding: 20, borderRadius: 20, backgroundColor: c.navy, gap: 6 },
-  eyebrow: { color: '#91F2E7', letterSpacing: 1.5, fontWeight: '700', fontSize: 12 },
-  title: { color: c.white, fontWeight: '700', fontSize: 30, letterSpacing: -1 },
-  sub: { color: '#C2CAEF', fontSize: 14 },
+  eyebrow: { color: '#CBD3E0', letterSpacing: 1.5, fontWeight: '700', fontSize: 12 },
+  title: { color: c.white, fontWeight: '700', fontSize: 30, letterSpacing: -.2 },
+  sub: { color: '#CBD3E0', fontSize: 14 },
   link: { color: c.accent, fontWeight: '600', fontSize: 16 },
   hint: { color: c.muted, fontSize: 14 },
   search: { flexDirection: 'row', alignItems: 'center', backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.border },

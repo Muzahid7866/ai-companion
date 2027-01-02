@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react'
-import { BackHandler, Modal, StyleSheet, Text, View } from 'react-native'
+import { BackHandler, Modal, StyleSheet, View } from 'react-native'
+import { Text } from '../components/Text'
 import { Action } from '../components/Action'
 import { Icon3D } from '../components/Motion'
 import { confirm, Link, Notice, ui } from '../components/ui'

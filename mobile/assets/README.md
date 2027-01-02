@@ -16,3 +16,7 @@ blender -b -P scripts/art/icons.py -- <full path to assets/icons3d> bell mood
 
 Leave out the names to render every icon. Movement is in `src/components/Motion.tsx` and stops when the
 phone's "Remove animations" setting is on.
+
+## Typeface
+
+`fonts/` holds Figtree (SIL Open Font License, see `fonts/LICENSE.txt`). `app.json` bundles it into the Android build. Use `Text` and `TextInput` from `src/components/Text.tsx` so screens pick it up.

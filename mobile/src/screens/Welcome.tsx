@@ -1,9 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import Feather from '@expo/vector-icons/Feather'
-import {
-  AccessibilityInfo, ActivityIndicator, Animated, Image, ImageBackground, Pressable, ScrollView,
-  StyleSheet, Text, TextInput, View, type TextInputProps,
-} from 'react-native'
+import { AccessibilityInfo, ActivityIndicator, Animated, Image, Pressable, ScrollView, StyleSheet, View, type TextInputProps } from 'react-native'
+import { font, Text, TextInput } from '../components/Text'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Account } from '../hooks/useSession'
 import type { Mode } from '../services/session'
@@ -13,7 +11,6 @@ import { useBack } from '../hooks/useBack'
 import { Logo3D, Tilt, useMotion } from '../components/Motion'
 
 const landscape = require('../../assets/alpine.png')
-const gradient = require('../../assets/button-gradient.png')
 
 function ErrorText({ text }: { text: string }) {
   return text ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={s.error}>{text}</Text> : null
@@ -42,10 +39,8 @@ function Field({ label, icon, error, hint, right, ...input }: TextInputProps & {
 
 function Submit({ label, busy, onPress }: { label: string; busy: boolean; onPress: () => void }) {
   return <Tilt max={6} rest={busy ? .75 : 1} accessibilityRole="button" accessibilityLabel={label} disabled={busy} onPress={onPress}
-    accessibilityState={{ disabled: busy, busy }}>
-    <ImageBackground source={gradient} resizeMode="cover" style={s.submit} imageStyle={s.submitImage}>
-      {busy ? <ActivityIndicator color={colors.white} /> : <Text style={s.submitText}>{label}</Text>}
-    </ImageBackground>
+    accessibilityState={{ disabled: busy, busy }} style={s.submit}>
+    {busy ? <ActivityIndicator color={colors.white} /> : <Text style={s.submitText}>{label}</Text>}
   </Tilt>
 }
 
@@ -193,15 +188,15 @@ const s = StyleSheet.create({
   header: { minHeight: 310, justifyContent: 'space-between', gap: 80, overflow: 'hidden', backgroundColor: colors.navy,
     paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: 48 },
   headerSmall: { minHeight: 0, paddingBottom: 38 },
-  art: { ...StyleSheet.absoluteFill, opacity: .82 },
+  art: { ...StyleSheet.absoluteFill, opacity: .62 },
   landscape: { width: '100%', height: '100%' },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
   back: { width: 48, height: 48, marginLeft: -14, marginRight: -8, alignItems: 'center', justifyContent: 'center' },
   float: { position: 'absolute', right: 20, top: 40 },
-  brand: { flex: 1, fontSize: type.heading, fontWeight: '700', letterSpacing: -.5, color: colors.white },
-  stage: { flexShrink: 1, fontSize: type.caption, fontWeight: '600', color: colors.white, backgroundColor: 'rgba(13,19,41,.72)',
+  brand: { flex: 1, fontSize: type.heading, fontWeight: '700', letterSpacing: -.2, color: colors.white },
+  stage: { flexShrink: 1, fontSize: type.caption, fontWeight: '600', color: colors.white, backgroundColor: 'rgba(17,27,46,.72)',
     paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, overflow: 'hidden' },
-  heading: { fontSize: 32, lineHeight: 40, letterSpacing: -1.1, fontWeight: '800', color: colors.white },
+  heading: { fontSize: 32, lineHeight: 40, letterSpacing: -.2, fontWeight: '700', color: colors.white },
   subtitle: { marginTop: 4, fontSize: type.body, lineHeight: 23, color: colors.onDark },
   sheet: { flexGrow: 1, marginTop: -26, borderTopLeftRadius: 28, borderTopRightRadius: 28,
     backgroundColor: colors.surface, paddingHorizontal: space.lg, paddingTop: space.lg },
@@ -217,12 +212,12 @@ const s = StyleSheet.create({
   link: { color: colors.accent, fontWeight: '700', fontSize: type.body },
   hint: { color: colors.muted, fontSize: type.caption },
   error: { color: colors.danger, fontSize: type.caption, lineHeight: 21 },
-  submit: { minHeight: 56, marginTop: 4, padding: 14, alignItems: 'center', justifyContent: 'center' },
-  submitImage: { borderRadius: 28 },
+  submit: { minHeight: 56, marginTop: 4, padding: 14, alignItems: 'center', justifyContent: 'center',
+    borderRadius: 16, backgroundColor: colors.accent, borderBottomWidth: 4, borderBottomColor: colors.accentEdge },
   submitText: { color: colors.white, fontSize: type.body, fontWeight: '700' },
   switch: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' },
   switchText: { color: colors.muted, fontSize: type.body },
   switchLink: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 },
   intro: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.navy },
-  introName: { fontSize: 32, fontWeight: '800', letterSpacing: -.8, color: colors.white },
+  introName: { fontFamily: font, fontSize: 32, fontWeight: '700', letterSpacing: -.2, color: colors.white },
 })

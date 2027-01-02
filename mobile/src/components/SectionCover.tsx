@@ -1,5 +1,6 @@
 import React from 'react'
-import { ImageBackground, StyleSheet, Text, View } from 'react-native'
+import { ImageBackground, StyleSheet, View } from 'react-native'
+import { Text } from './Text'
 import { colors as c, type } from '../theme/tokens'
 import { photos, type Photo } from '../theme/photos'
 import { Icon3D, Rise } from './Motion'
@@ -21,6 +22,6 @@ const s = StyleSheet.create({
   cover: { borderRadius: 24, backgroundColor: c.navy, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16, minHeight: 132, backgroundColor: c.coverShade },
   copy: { flex: 1, gap: 4 },
-  title: { fontSize: type.heading, fontWeight: '700', letterSpacing: -1, color: c.white },
+  title: { fontSize: type.heading, fontWeight: '700', letterSpacing: -.2, color: c.white },
   detail: { fontSize: type.caption, lineHeight: 19, color: c.white },
 })

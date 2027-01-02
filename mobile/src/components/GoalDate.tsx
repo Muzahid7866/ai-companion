@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
-import { Keyboard, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native'
+import { Keyboard, Modal, Pressable, ScrollView, useWindowDimensions, View } from 'react-native'
+import { Text } from './Text'
 import Feather from '@expo/vector-icons/Feather'
 import { dayDate, localDay } from '../services/moods'
 import { colors as c } from '../theme/tokens'

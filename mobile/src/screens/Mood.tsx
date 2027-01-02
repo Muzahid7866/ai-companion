@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react'
 import { SectionCover } from '../components/SectionCover'
 import { Icon3D, Rise, Tilt } from '../components/Motion'
 import type { Object3D } from '../theme/icons3d'
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Text, TextInput } from '../components/Text'
 import Feather from '@expo/vector-icons/Feather'
 import { Action } from '../components/Action'
 import { confirm, Header, Link, Notice, ui, useTask } from '../components/ui'
@@ -198,7 +199,7 @@ export function Mood({ api, back }: { api: Api; back: () => void }) {
 }
 
 const s = StyleSheet.create({
-  cardTitle: { fontSize: type.body, letterSpacing: -.4, fontWeight: '700', color: c.ink },
+  cardTitle: { fontSize: type.body, letterSpacing: -.2, fontWeight: '700', color: c.ink },
   faces: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   face: { flexGrow: 1, flexBasis: 44, alignItems: 'center', paddingVertical: 8, gap: 4, borderRadius: 14, borderWidth: 1, borderColor: 'transparent' },
   chosen: { backgroundColor: c.accentSoft, borderColor: c.accent },

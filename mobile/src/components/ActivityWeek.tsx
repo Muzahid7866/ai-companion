@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Animated, Pressable, StyleSheet, View } from 'react-native'
+import { Text } from './Text'
 import Feather from '@expo/vector-icons/Feather'
 import { dayDate, dayName, shiftDay } from '../services/moods'
 import { days, duration, weekActivity } from '../services/habits'
@@ -65,14 +66,14 @@ export function ActivityWeek({ habits, focus, motion }: { habits: Habit[]; focus
 }
 
 const s = StyleSheet.create({
-  title: { fontSize: type.body, fontWeight: '700', color: c.ink, letterSpacing: -.4 },
+  title: { fontSize: type.body, fontWeight: '700', color: c.ink, letterSpacing: -.2 },
   chart: { flexDirection: 'row', gap: 4, flexWrap: 'wrap' },
   column: { flexGrow: 1, flexBasis: 30, minWidth: 30, alignItems: 'center', gap: 4, paddingVertical: 8, borderRadius: 16, backgroundColor: c.background },
   active: { backgroundColor: c.navy },
   day: { color: c.muted, fontSize: type.caption, fontWeight: '500' },
   number: { color: c.ink, fontSize: type.body, fontWeight: '700' },
   white: { color: c.white },
-  track: { marginTop: 8, height: 48, width: 10, backgroundColor: 'rgba(146,152,208,.24)', borderRadius: 6, justifyContent: 'flex-end' },
+  track: { marginTop: 8, height: 48, width: 10, backgroundColor: 'rgba(120,136,164,.24)', borderRadius: 6, justifyContent: 'flex-end' },
   fill: { backgroundColor: c.accent, borderRadius: 6 },
   detail: { ...ui.between, backgroundColor: c.background, borderRadius: 15, padding: 12, gap: 8 },
   label: { width: '100%', color: c.accent, fontWeight: '700', fontSize: type.caption },
